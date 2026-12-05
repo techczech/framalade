@@ -26,7 +26,7 @@ import {
 } from "../../src/server/catalog-format.ts";
 import { keyIdOf } from "../../src/server/catalog-keys.ts";
 
-export const KEYCHAIN_SERVICE = "framejam-catalog-signing";
+export const KEYCHAIN_SERVICE = "framalade-catalog-signing";
 
 export interface Signer {
   keyId: string;

@@ -246,7 +246,7 @@ export function PlaybookDetailPage() {
             </div>
             {p.source === "catalog" && (
               <p className="fc-caption" data-testid="playbook-updated" style={{ marginTop: 8 }}>
-                Updated from framejam.ai
+                Updated from the configured catalog
               </p>
             )}
           </div>

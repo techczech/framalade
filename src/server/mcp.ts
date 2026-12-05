@@ -1,4 +1,5 @@
 import type { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
+import { BRAND } from "../core/brand.ts";
 import { type CoreContext, createMcpServer as createCoreMcpServer } from "../core/mcp.ts";
 import type { ChooseSavePath } from "./save-dialog.ts";
 import type { CatalogStatus } from "./catalog.ts";
@@ -18,7 +19,7 @@ export interface McpContext extends Omit<CoreContext, "skillVersion" | "updateCo
   skillDirs?: string[];
   /** The playbook catalog's state for `/api/catalog`. Absent means the catalog isn't set up (tests). */
   catalog?: () => CatalogStatus;
-  /** Replaces how sharing reaches FrameJam Cloud (tests), or `false` to leave sharing off. */
+  /** Replaces how sharing reaches Framalade Cloud (tests), or `false` to leave sharing off. */
   share?: ShareOptions | false;
 }
 
@@ -29,6 +30,6 @@ export function createMcpServer(ctx: McpContext): McpServer {
     ...rest,
     skillVersion: currentSkillVersion(),
     updateCommand: UPDATE_COMMAND,
-    share: share === false ? undefined : createShareHooks(ctx.store, share),
+    share: BRAND.cloud && share !== false ? createShareHooks(ctx.store, share) : undefined,
   });
 }

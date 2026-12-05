@@ -3,7 +3,7 @@
  *
  * Nothing is used before it's verified: the index must carry a valid signature from a built-in key, and every file
  * must match the sha256 and size the index names. An item's folder only appears once it is complete (built in a temp
- * folder, then renamed), so a path handed to an agent never changes while it works. Several FrameJam processes can
+ * folder, then renamed), so a path handed to an agent never changes while it works. Several Framalade processes can
  * share one data dir: each step is atomic and a lost race is not an error.
  */
 import fs from "node:fs";
@@ -41,18 +41,18 @@ export interface CatalogConfig {
   enabled: boolean;
   /** Base URL of the catalog, without a trailing slash. */
   url: string;
-  /** Extra public keys (base64 SPKI) from FRAMEJAM_CATALOG_PUBLIC_KEY. Only ever set in a source checkout. */
+  /** Extra public keys (base64 SPKI) from FRAMALADE_CATALOG_PUBLIC_KEY. Only ever set in a source checkout. */
   extraKeys: string[];
   /** Why it's off, for the UI and the logs. */
-  reason?: "env-off" | "no-update-check" | "source-checkout" | "invalid-url";
+  reason?: "env-off" | "no-update-check" | "not-configured" | "invalid-url";
 }
 
 /**
  * Whether the catalog is used, from the environment:
- * - `FRAMEJAM_CATALOG_URL=off` turns it off; any other value replaces the default URL.
- * - `FRAMEJAM_NO_UPDATE_CHECK` turns it off.
- * - A source checkout has every playbook and style in its own folders, so it's off there unless FRAMEJAM_CATALOG_URL is set.
- * - `FRAMEJAM_CATALOG_PUBLIC_KEY` trusts one more key, only in a source checkout. Nothing skips verification.
+ * - `FRAMALADE_CATALOG_URL=off` turns it off; any other value replaces the default URL.
+ * - `FRAMALADE_NO_UPDATE_CHECK` turns it off.
+ * - The catalog is off by default in both source checkouts and installed copies.
+ * - `FRAMALADE_CATALOG_PUBLIC_KEY` trusts one more key, only in a source checkout. Nothing skips verification.
  */
 export function catalogConfig(read: (name: string) => string | undefined = env, installed: boolean = isInstalledCopy()): CatalogConfig {
   const configured = read("CATALOG_URL")?.trim();
@@ -60,7 +60,7 @@ export function catalogConfig(read: (name: string) => string | undefined = env, 
   const base = { url: (configured || DEFAULT_CATALOG_URL).replace(/\/+$/, ""), extraKeys: !installed && extraKey ? [extraKey] : [] };
   if (configured?.toLowerCase() === "off") return { ...base, enabled: false, reason: "env-off" };
   if (read("NO_UPDATE_CHECK")) return { ...base, enabled: false, reason: "no-update-check" };
-  if (!installed && !configured) return { ...base, enabled: false, reason: "source-checkout" };
+  if (!base.url) return { ...base, enabled: false, reason: "not-configured" };
   try {
     const { protocol } = new URL(base.url);
     if (protocol !== "https:" && protocol !== "http:") throw new Error("not http");
@@ -160,7 +160,7 @@ export interface CatalogStatus {
   enabled: boolean;
   url: string;
   reason?: CatalogConfig["reason"];
-  /** Last successful refresh, from any FrameJam process sharing this data dir. */
+  /** Last successful refresh, from any Framalade process sharing this data dir. */
   checkedAt?: string;
   generatedAt?: string;
   sourceCommit?: string;
@@ -280,7 +280,7 @@ export class CatalogClient {
       const message = err instanceof Error ? err.message : String(err);
       const code = err instanceof CatalogError ? err.code : "network";
       // One line per run of failures, so being offline doesn't fill a log.
-      if (!this.lastError) this.options.log?.(`framejam: couldn't update playbooks and styles from ${this.options.url}: ${message}`);
+      if (!this.lastError) this.options.log?.(`framalade: couldn't update playbooks and styles from ${this.options.url}: ${message}`);
       this.lastError = { at: new Date(this.now()).toISOString(), message };
       return { ok: false, error: message, code };
     }
@@ -356,7 +356,7 @@ export class CatalogClient {
       try {
         fs.renameSync(tmp, finalDir);
       } catch (err) {
-        // Another FrameJam process finished the same folder first: that one is just as good.
+        // Another Framalade process finished the same folder first: that one is just as good.
         if (!fs.existsSync(path.join(finalDir, manifest))) throw err;
         fs.rmSync(tmp, { recursive: true, force: true });
       }

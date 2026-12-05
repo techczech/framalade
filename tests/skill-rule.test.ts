@@ -20,14 +20,14 @@ describe("agent instructions", () => {
 });
 
 describe("skill status", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "framejam-skills-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "framalade-skills-"));
   const copy = (name: string, text: string) => {
     fs.mkdirSync(path.join(root, name), { recursive: true });
     fs.writeFileSync(path.join(root, name, "SKILL.md"), text);
     return path.join(root, name);
   };
 
-  it("reads the version FrameJam ships", () => {
+  it("reads the version Framalade ships", () => {
     expect(currentSkillVersion()).toBe(parseSkillVersion(fs.readFileSync(skillFile, "utf8")));
     expect(currentSkillVersion()).toBeGreaterThanOrEqual(3);
   });
@@ -36,7 +36,7 @@ describe("skill status", () => {
     const current = currentSkillVersion()!;
     const fresh = copy("fresh", `Skill version: ${current}\n`);
     const old = copy("old", `Skill version: ${current - 1}\n`);
-    const legacy = copy("legacy", "# FrameJam skill from 0.2\n");
+    const legacy = copy("legacy", "# Framalade skill from 0.2\n");
     const missing = path.join(root, "missing");
     expect(skillStatus([fresh, missing]).outdated).toBe(false);
     expect(skillStatus([fresh, old]).outdated).toBe(true);

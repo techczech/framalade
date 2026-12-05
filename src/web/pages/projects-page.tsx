@@ -8,6 +8,7 @@ import { isOffline, Offline } from "@/components/states";
 import { UpdateNotice } from "@/components/update-notice";
 import { agentLabel, api, posterUrl, relativeTime, type Health, type ReviewListItem } from "@/lib/api";
 import { cn } from "@/lib/utils";
+import { BRAND } from "../../core/brand";
 import { reviewStatus } from "../../core/review-status";
 
 function Poster({ review }: { review: ReviewListItem }) {
@@ -43,7 +44,7 @@ function ProjectCard({ review }: { review: ReviewListItem }) {
       <div className="fc-grow">
         <div className="name">
           {review.title}
-          {review.cloud && (
+          {BRAND.cloud && review.cloud && (
             <span className="fc-cloud-tag" data-testid="cloud-tag" style={{ marginLeft: 8, verticalAlign: "middle" }}>
               <Cloud className="fc-i" /> Cloud
             </span>
@@ -100,16 +101,16 @@ export function ProjectsPage() {
       <HomeHeader />
       <main className="fc-main fc-narrow">
         <UpdateNotice />
-        {health?.cloud?.signedOut && (
+        {BRAND.cloud && health?.cloud?.signedOut && (
           <section className="fc-card fc-col" style={{ gap: 10 }} aria-label="Cloud mode" data-testid="cloud-signed-out">
             <div>
               <b>Cloud mode is on, but you're signed out.</b> <span className="fc-t2">New projects stay on this computer until you sign in. Paste this in a terminal:</span>
             </div>
-            <CodeBlock code="npx -y framejam login" />
+            <CodeBlock code="npx -y framalade login" />
           </section>
         )}
         <div>
-          <p className="fc-kicker">{health?.cloud?.on && !health.cloud.signedOut ? "Cloud mode" : "On this computer"}</p>
+          <p className="fc-kicker">{BRAND.cloud && health?.cloud?.on && !health.cloud.signedOut ? "Cloud mode" : "On this computer"}</p>
           <h1 className="fc-h1">Projects</h1>
         </div>
         {error && !reviews ? (
@@ -174,7 +175,7 @@ export function ProjectsPage() {
               </div>
             )}
 
-            {agent && <CommunityCard source="app-projects" />}
+            <CommunityCard />
 
             <div className="fc-row fc-home-foot" data-testid={agent ? "setup-collapsed" : undefined}>
               {agent && (

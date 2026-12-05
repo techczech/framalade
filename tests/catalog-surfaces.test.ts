@@ -27,7 +27,7 @@ const read = (name: string) => ({ CATALOG_URL: FAKE_URL, CATALOG_PUBLIC_KEY: TES
 
 /** An app with a downloaded catalog: `fresh` only exists there, `mine` is the user's older copy of `shared`. */
 async function fixture(options: { offline?: boolean; config?: ReturnType<typeof catalogConfig> } = {}) {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "framejam-surfaces-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "framalade-surfaces-"));
   temps.push(root);
   const config = options.config ?? catalogConfig(read, false);
   const server = fakeServer(makeCatalog([item("fresh", "1.0.0"), item("shared", "1.2.0")]));
@@ -44,7 +44,7 @@ async function fixture(options: { offline?: boolean; config?: ReturnType<typeof 
 describe("update notice", () => {
   it("says which version the user has, which is available and what to do", () => {
     expect(playbookUpdateNotice({ id: "reel", version: "1.0.0" }, "1.1.0")).toBe(
-      "Your copy is 1.0.0. Version 1.1.0 is available; remove ~/.framejam/playbooks/reel to use it.",
+      "Your copy is 1.0.0. Version 1.1.0 is available; remove ~/.framalade/playbooks/reel to use it.",
     );
     expect(playbookUpdateNotice({ id: "reel", version: "1.0.0" }, "1.1.0", "/data/playbooks/reel")).toContain("remove /data/playbooks/reel to use it");
   });
@@ -121,7 +121,7 @@ describe("/api/catalog", () => {
   });
 
   it("answers when no catalog is set up", async () => {
-    const root = fs.mkdtempSync(path.join(os.tmpdir(), "framejam-surfaces-"));
+    const root = fs.mkdtempSync(path.join(os.tmpdir(), "framalade-surfaces-"));
     temps.push(root);
     const app = createApp({ store: new JsonStore(root), baseUrl: BASE_URL });
     expect(await (await app.request("/api/catalog")).json()).toEqual({ enabled: false, url: "" });

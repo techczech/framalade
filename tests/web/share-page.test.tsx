@@ -39,7 +39,7 @@ function storyboardView(): ShareView {
   };
 }
 
-/** A fake FrameJam Cloud: `push` delivers a new `guest.view` result like Convex's reactive query would. */
+/** A fake Framalade Cloud: `push` delivers a new `guest.view` result like Convex's reactive query would. */
 function fakeBackend(initial: ShareView | null) {
   let view = initial;
   const watchers = new Set<(v: ShareView | null) => void>();
@@ -235,7 +235,7 @@ describe("share page", () => {
     expect(q("guest-form")).toBeNull();
     expect(cards()).toHaveLength(2);
     expect(cards().some((c) => /Anna.*Make it pop/.test(c))).toBe(true);
-    expect(JSON.parse(storage.getItem(`framejam:drafts:${LINK}`)!)).toHaveLength(1);
+    expect(JSON.parse(storage.getItem(`framalade:drafts:${LINK}`)!)).toHaveLength(1);
     expect(fake.backend.send).not.toHaveBeenCalled();
     expect(q("send")?.textContent).toContain("Send 1 comment");
 
@@ -248,13 +248,13 @@ describe("share page", () => {
       email: "anna@example.com",
       comments: [expect.objectContaining({ kind: "general", text: "Make it pop" })],
     });
-    expect(JSON.parse(storage.getItem(`framejam:drafts:${LINK}`)!)).toEqual([]);
+    expect(JSON.parse(storage.getItem(`framalade:drafts:${LINK}`)!)).toEqual([]);
   });
 
   it("asks before approving, then records the approval for the version on screen", async () => {
     const fake = fakeBackend(videoView());
     const storage = memoryStorage();
-    storage.setItem("framejam:guest", JSON.stringify({ name: "Anna", email: "anna@example.com" }));
+    storage.setItem("framalade:guest", JSON.stringify({ name: "Anna", email: "anna@example.com" }));
     await render(fake, storage);
 
     await act(async () => q<HTMLButtonElement>("approve")!.click());
@@ -272,7 +272,7 @@ describe("share page", () => {
   it("warns about unsent comments before approving, and can send them first", async () => {
     const fake = fakeBackend(videoView());
     const storage = memoryStorage();
-    storage.setItem("framejam:guest", JSON.stringify({ name: "Anna", email: "anna@example.com" }));
+    storage.setItem("framalade:guest", JSON.stringify({ name: "Anna", email: "anna@example.com" }));
     const { data } = await render(fake, storage);
     await act(async () => void (await data.addComment(LINK, { version: 2, time: 1, text: "Last thing" })));
     await flush();
@@ -289,7 +289,7 @@ describe("share page", () => {
   it("cancels an approval without sending anything", async () => {
     const fake = fakeBackend(videoView());
     const storage = memoryStorage();
-    storage.setItem("framejam:guest", JSON.stringify({ name: "Anna", email: "anna@example.com" }));
+    storage.setItem("framalade:guest", JSON.stringify({ name: "Anna", email: "anna@example.com" }));
     await render(fake, storage);
     const dismiss = vi.spyOn(toast, "dismiss");
     await act(async () => q<HTMLButtonElement>("approve")!.click());
@@ -305,7 +305,7 @@ describe("share page", () => {
     const view = videoView();
     view.comments.push({ id: "k3", version: 2, kind: "general", time: 6, text: "Later one", guestName: "Cleo", at: Date.UTC(2026, 9, 2, 5) });
     const storage = memoryStorage();
-    storage.setItem("framejam:guest", JSON.stringify({ name: "Anna", email: "anna@example.com" }));
+    storage.setItem("framalade:guest", JSON.stringify({ name: "Anna", email: "anna@example.com" }));
     const { data } = await render(fakeBackend(view), storage);
     await act(async () => void (await data.addComment(LINK, { version: 2, time: 0.5, text: "My early draft" })));
     await flush();
@@ -317,7 +317,7 @@ describe("share page", () => {
   it("comments on a storyboard panel", async () => {
     const fake = fakeBackend(storyboardView());
     const storage = memoryStorage();
-    storage.setItem("framejam:guest", JSON.stringify({ name: "Anna", email: "anna@example.com" }));
+    storage.setItem("framalade:guest", JSON.stringify({ name: "Anna", email: "anna@example.com" }));
     await render(fake, storage);
 
     expect([...host.querySelectorAll('[data-testid="storyboard-panel"] img')].map((i) => i.getAttribute("src"))).toEqual(["https://media.example.com/p1.png", "https://media.example.com/p2.png"]);
@@ -419,7 +419,7 @@ describe("cloud share source", () => {
   it("uploads each draft's frame to storage before sending, and sends without it when the upload fails", async () => {
     const fake = fakeBackend(videoView());
     const storage = memoryStorage();
-    storage.setItem("framejam:guest", JSON.stringify({ name: "Anna", email: "anna@example.com" }));
+    storage.setItem("framalade:guest", JSON.stringify({ name: "Anna", email: "anna@example.com" }));
     const put = vi.fn(async (url: string) => {
       if (url === "https://r2.example.com/put?sig=1") return new Response(null, { status: 200 });
       return new Response(null, { status: 500 });
@@ -450,7 +450,7 @@ describe("cloud share source", () => {
   it("keeps drafts when sending fails, with the cloud's message", async () => {
     const fake = fakeBackend(videoView());
     const storage = memoryStorage();
-    storage.setItem("framejam:guest", JSON.stringify({ name: "Anna", email: "anna@example.com" }));
+    storage.setItem("framalade:guest", JSON.stringify({ name: "Anna", email: "anna@example.com" }));
     fake.backend.send.mockRejectedValueOnce(Object.assign(new Error("[CONVEX M(guest:send)] Server Error"), { data: "There's no version 9 on this link" }));
     const data = cloudShareSource(fake.backend, storage, vi.fn());
     await data.addComment(LINK, { version: 2, time: 1, text: "Hi" });
@@ -466,7 +466,7 @@ describe("cloud share source", () => {
       return { ids: ["k_new"] };
     });
     const storage = memoryStorage();
-    storage.setItem("framejam:guest", JSON.stringify({ name: "Anna", email: "anna@example.com" }));
+    storage.setItem("framalade:guest", JSON.stringify({ name: "Anna", email: "anna@example.com" }));
     const data = cloudShareSource(fake.backend, storage, vi.fn() as unknown as typeof fetch);
     await data.addComment(LINK, { version: 2, time: 1, text: "Once" });
     const first = data.submit(LINK);
@@ -475,14 +475,14 @@ describe("cloud share source", () => {
     release();
     await first;
     expect(fake.backend.send).toHaveBeenCalledTimes(1);
-    expect(JSON.parse(storage.getItem(`framejam:drafts:${LINK}`)!)).toEqual([]);
+    expect(JSON.parse(storage.getItem(`framalade:drafts:${LINK}`)!)).toEqual([]);
   });
 
-  it("sends each draft's id, so FrameJam Cloud keeps one comment when a send is retried after a lost response", async () => {
+  it("sends each draft's id, so Framalade Cloud keeps one comment when a send is retried after a lost response", async () => {
     const fake = fakeBackend(videoView());
     fake.backend.send.mockRejectedValueOnce(new TypeError("Failed to fetch"));
     const storage = memoryStorage();
-    storage.setItem("framejam:guest", JSON.stringify({ name: "Anna", email: "anna@example.com" }));
+    storage.setItem("framalade:guest", JSON.stringify({ name: "Anna", email: "anna@example.com" }));
     const data = cloudShareSource(fake.backend, storage, vi.fn() as unknown as typeof fetch);
     await data.addComment(LINK, { version: 2, time: 1, text: "Once" });
     await expect(data.submit(LINK)).rejects.toThrow();
@@ -496,7 +496,7 @@ describe("cloud share source", () => {
     const at = Date.UTC(2026, 9, 3);
     const fake = fakeBackend({ ...videoView(), approvals: [{ version: 2, guestName: "Anna", at }], approved: { version: 2, by: "Anna", at, download: true } });
     const storage = memoryStorage();
-    storage.setItem(`framejam:approved:${LINK}`, JSON.stringify([2]));
+    storage.setItem(`framalade:approved:${LINK}`, JSON.stringify([2]));
     const data = cloudShareSource(fake.backend, storage, vi.fn() as unknown as typeof fetch);
     const onChange = vi.fn();
     const stop = data.subscribe(LINK, onChange);
@@ -509,7 +509,7 @@ describe("cloud share source", () => {
 
   it("lets this browser approve again when it opens a link the creator reopened meanwhile", async () => {
     const storage = memoryStorage();
-    storage.setItem(`framejam:approved:${LINK}`, JSON.stringify([2]));
+    storage.setItem(`framalade:approved:${LINK}`, JSON.stringify([2]));
     const data = cloudShareSource(fakeBackend(videoView()).backend, storage, vi.fn() as unknown as typeof fetch);
     await data.review(LINK);
     expect(data.approvedHere(LINK)).toEqual([]);
@@ -530,7 +530,7 @@ describe("cloud share source", () => {
 describe("voice comments", () => {
   const guestStorage = () => {
     const storage = memoryStorage();
-    storage.setItem("framejam:guest", JSON.stringify({ name: "Anna", email: "anna@example.com" }));
+    storage.setItem("framalade:guest", JSON.stringify({ name: "Anna", email: "anna@example.com" }));
     return storage;
   };
 
@@ -702,11 +702,11 @@ describe("voice comments", () => {
     expect(q("voice-unsaved")?.textContent).not.toMatch(/CORS|R2|storage server/);
     expect(q("voice-retry")).not.toBeNull();
     expect(q("voice-as-text")).not.toBeNull();
-    expect(JSON.parse(storage.getItem(`framejam:drafts:${LINK}`)!)).toEqual([expect.objectContaining({ text: "", unsavedVoice: expect.objectContaining({ error: expect.stringContaining("couldn't be uploaded") }) })]);
+    expect(JSON.parse(storage.getItem(`framalade:drafts:${LINK}`)!)).toEqual([expect.objectContaining({ text: "", unsavedVoice: expect.objectContaining({ error: expect.stringContaining("couldn't be uploaded") }) })]);
     expect(q<HTMLButtonElement>("send")?.disabled).toBe(true);
     expect(fake.backend.voiceTranscribe).not.toHaveBeenCalled();
 
-    const failedId = JSON.parse(storage.getItem(`framejam:drafts:${LINK}`)!)[0].id;
+    const failedId = JSON.parse(storage.getItem(`framalade:drafts:${LINK}`)!)[0].id;
     const dismiss = vi.spyOn(toast, "dismiss");
     put.mockImplementation(async () => new Response(null, { status: 200 }));
     await act(async () => q("voice-retry")!.click());
@@ -715,7 +715,7 @@ describe("voice comments", () => {
     expect(dismiss).toHaveBeenCalledWith(`voice-${failedId}`);
     expect([...host.querySelectorAll('[data-testid="voice-point"]')].map((l) => l.textContent)).toEqual(["This", "over here"]);
     expect(q("send")?.textContent).toContain("Send 1 comment");
-    expect(JSON.parse(storage.getItem(`framejam:drafts:${LINK}`)!)).toHaveLength(1);
+    expect(JSON.parse(storage.getItem(`framalade:drafts:${LINK}`)!)).toHaveLength(1);
   });
 
   it("sends a voice comment whose upload link expired as text instead", async () => {
@@ -754,7 +754,7 @@ describe("voice comments", () => {
 
     expect(q("voice-unsaved")?.textContent).toContain("Voice not saved.");
     expect(q("voice-retry")).not.toBeNull();
-    expect(JSON.parse(storage.getItem(`framejam:drafts:${LINK}`)!)).toEqual([expect.objectContaining({ panel: 2, kind: "panel", unsavedVoice: expect.any(Object) })]);
+    expect(JSON.parse(storage.getItem(`framalade:drafts:${LINK}`)!)).toEqual([expect.objectContaining({ panel: 2, kind: "panel", unsavedVoice: expect.any(Object) })]);
   });
 
   it("doesn't send an unsaved voice draft, and after a reload offers only typing it", async () => {
@@ -766,7 +766,7 @@ describe("voice comments", () => {
     await data.addComment(LINK, { version: 2, time: 2, text: "Typed one" });
     await data.submit(LINK);
     expect(fake.backend.send.mock.calls[0]![0].comments).toEqual([expect.objectContaining({ text: "Typed one" })]);
-    expect(JSON.parse(storage.getItem(`framejam:drafts:${LINK}`)!)).toEqual([expect.objectContaining({ unsavedVoice: expect.any(Object) })]);
+    expect(JSON.parse(storage.getItem(`framalade:drafts:${LINK}`)!)).toEqual([expect.objectContaining({ unsavedVoice: expect.any(Object) })]);
 
     await render(fake, storage);
     expect(q("voice-unsaved")?.textContent).toContain("lost when the page reloaded");

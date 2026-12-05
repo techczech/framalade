@@ -1,14 +1,14 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/plugin.schema.json",
-  "name": "framejam",
-  "version": "0.6.0",
-  "description": "Make videos with your agent: pick a style or a playbook, then comment on the render at a time or a spot in the frame and get the next version. Works with any video tool. Runs on your computer.",
+  "name": "framalade",
+  "version": "0.1.0",
+  "description": "Make videos with your agent: pick a style or a playbook, then comment on the render at a time or a spot in the frame and get the next version. Works with any video tool. Runs on your computer. Fork of FrameJam by Moritz Kremb.",
   "author": {
-    "name": "Moritz Kremb",
-    "url": "https://www.framejam.ai"
+    "name": "Dominik Lukeš",
+    "url": "https://github.com/techczech/framalade"
   },
-  "homepage": "https://www.framejam.ai",
-  "repository": "https://github.com/moritzkremb/framejam",
+  "homepage": "https://github.com/techczech/framalade",
+  "repository": "https://github.com/techczech/framalade",
   "license": "MIT",
   "keywords": [
     "video",
@@ -21,17 +21,17 @@
   "extensions": {
     "com.openai": {
       "interface": {
-        "displayName": "FrameJam",
+        "displayName": "Framalade",
         "shortDescription": "Make videos with your agent and review them frame by frame",
-        "longDescription": "Make videos with your agent: pick a style or a playbook, then comment on the render at a time or a spot in the frame and get the next version. Works with any video tool. Runs on your computer.",
-        "developerName": "Moritz Kremb",
+        "longDescription": "Make videos with your agent: pick a style or a playbook, then comment on the render at a time or a spot in the frame and get the next version. Works with any video tool. Runs on your computer. Fork of FrameJam by Moritz Kremb.",
+        "developerName": "Dominik Lukeš",
         "category": "Productivity",
-        "websiteURL": "https://www.framejam.ai",
+        "websiteURL": "https://github.com/techczech/framalade",
         "defaultPrompt": [
-          "Use FrameJam to make a 10-second launch video for my app.",
-          "Use FrameJam to let me pick a style for a short explainer."
+          "Use Framalade to make a 10-second launch video for my app.",
+          "Use Framalade to let me pick a style for a short explainer."
         ],
-        "brandColor": "#D4FF3A",
+        "brandColor": "#FF9F1C",
         "composerIcon": "./assets/icon.png",
         "logo": "./assets/icon.png"
       }

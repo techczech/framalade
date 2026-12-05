@@ -3,7 +3,7 @@ import type { AgentInfo, CommentKind, ElementInfo, PlaybookSummary, PresetSummar
 
 export type { AgentInfo, CommentKind, ElementInfo, PlaybookSummary, PresetSummary, Review, ReviewComment, ReviewVersion, StoryboardPanel, Transcript, TranscriptionStatus, TranscriptWord, VideoPick };
 
-/** From `/api/catalog`: whether playbooks update from framejam.ai, and how the last check went. */
+/** From `/api/catalog`: whether playbooks update from the catalog, and how the last check went. */
 export interface CatalogStatus {
   enabled: boolean;
   url: string;
@@ -169,7 +169,7 @@ export function agentLabel(agent: AgentInfo | null | undefined): string | undefi
 /** Copies text, with a fallback for embedded browsers that block the async clipboard API. */
 /** What you paste into your agent chat when it wasn't listening for a finished review. */
 export function handoffMessage(reviewId: string) {
-  return `Apply my FrameJam feedback for ${reviewId}`;
+  return `Apply my Framalade feedback for ${reviewId}`;
 }
 
 export async function copyText(text: string) {

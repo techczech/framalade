@@ -21,8 +21,6 @@ const TOOLS = [
   "resolve_comments",
   "add_version",
   "get_version",
-  "share_project",
-  "list_share_links",
   "list_presets",
   "get_preset",
   "get_selected_preset",
@@ -68,7 +66,7 @@ describe("core", () => {
   it("names the skill version and update command when given", async () => {
     fx = makeFixture();
     const client = await connect({ store: fx.store, baseUrl: BASE_URL, skillVersion: 7, updateCommand: "update-me" });
-    expect(client.getInstructions()).toContain("The current FrameJam skill is version 7.");
+    expect(client.getInstructions()).toContain("The current Framalade skill is version 7.");
     expect(client.getInstructions()).toContain("Run `update-me`");
     await client.close();
   });

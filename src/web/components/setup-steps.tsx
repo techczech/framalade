@@ -2,7 +2,7 @@ import { Check, Copy } from "lucide-react";
 import { useState } from "react";
 import { useSearchParams } from "react-router-dom";
 import { toast } from "sonner";
-import { DOCS_URL } from "@/components/header";
+import { DOCS_URL } from "../../core/brand";
 import { copyText, type Health } from "@/lib/api";
 import { cn } from "@/lib/utils";
 
@@ -17,18 +17,18 @@ const HARNESSES: { id: Harness; label: string }[] = [
 
 /** Shown under step 1 while the setup checklist waits for the first MCP connection. */
 const RESTART_HINT: Record<Harness, string> = {
-  cursor: "Nothing after your agent is done? Check that framejam is on in Cursor Settings → MCP, or reload the window.",
+  cursor: "Nothing after your agent is done? Check that framalade is on in Cursor Settings → MCP, or reload the window.",
   claude: "Claude Code loads MCP servers when it starts. Once your agent is done, quit it and run claude again.",
   codex: "Codex loads MCP servers when it starts. Once your agent is done, go to Settings → MCP servers and press Restart.",
 };
 
 /**
- * The message per agent app that makes the agent install FrameJam: `framejam install <app>` sets up the MCP server
- * and skill and starts the UI. Worded like the install prompts on framejam.ai; a source checkout swaps in its own
+ * The message per agent app that makes the agent install Framalade: `framalade install <app>` sets up the MCP server
+ * and skill and starts the UI. A source checkout swaps in its own
  * command.
  */
 export function setupPrompt(harness: Harness, setup?: Health["setup"]) {
-  const cmd = [...(setup?.installCommand ?? ["npx", "-y", "framejam", "install"]), harness].map(shellQuote).join(" ");
+  const cmd = [...(setup?.installCommand ?? ["npx", "-y", "framalade", "install"]), harness].map(shellQuote).join(" ");
   return `Run \`${cmd}\` and open the link it prints in your built-in browser.`;
 }
 
@@ -42,7 +42,7 @@ function harnessFor(agentName?: string): Harness {
   return "cursor";
 }
 
-export const FIRST_VIDEO_PROMPT = "Make a 7-second launch teaser with FrameJam and open it for review.";
+export const FIRST_VIDEO_PROMPT = "Make a 7-second launch teaser with Framalade and open it for review.";
 
 export function CodeBlock({ code, block }: { code: string; block?: boolean }) {
   const [copied, setCopied] = useState(false);
@@ -109,7 +109,7 @@ export function SetupSteps({
   const done = [Boolean(agentName), hasReview];
   const current = done.indexOf(false);
   const state = (i: number) => (done[i] ? "done" : i === current ? "current" : "");
-  // The install prompt opens /?installed=<app>, so the page knows the agent just installed FrameJam there.
+  // The install prompt opens /?installed=<app>, so the page knows the agent just installed Framalade there.
   const [params] = useSearchParams();
   const installed = params.get("installed");
   const [harness, setHarness] = useState<Harness>(() => (isHarness(installed) ? installed : harnessFor(agentName)));
@@ -132,9 +132,9 @@ export function SetupSteps({
           </div>
           <p className="sd">
             {justInstalled
-              ? `Your agent installed FrameJam. One last step:`
+              ? `Your agent installed Framalade. One last step:`
               : !done[0]
-                ? `Paste this into ${label}. Your agent installs FrameJam.`
+                ? `Paste this into ${label}. Your agent installs Framalade.`
                 : harness === harnessFor(agentName)
                   ? `Connected to ${agentName}.`
                   : `Connected to ${agentName}. To add ${label} too, paste this there:`}
@@ -155,7 +155,7 @@ export function SetupSteps({
           )}
           <p className="sd fc-t3" style={{ margin: "8px 0 0" }}>
             Needs Node 22+ and ffmpeg.{" "}
-            <a href={`${DOCS_URL}/install#manual`} target="_blank" rel="noreferrer">
+            <a href={DOCS_URL} target="_blank" rel="noreferrer">
               Manual setup
             </a>
           </p>

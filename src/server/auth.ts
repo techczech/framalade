@@ -2,7 +2,7 @@ import fs from "node:fs";
 import path from "node:path";
 import { dataDir } from "./paths.ts";
 
-/** Token from `framejam login`, kept under the data dir (respects FRAMEJAM_HOME). */
+/** Token from `framalade login`, kept under the data dir (respects FRAMALADE_HOME). */
 export interface AuthFile {
   token: string;
   cloudUrl?: string;

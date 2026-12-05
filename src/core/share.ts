@@ -51,7 +51,7 @@ export interface ShareOutcome {
   link: ShareLinkSummary;
 }
 
-/** Shown while FrameJam Cloud doesn't take `reopen` yet: its validator rejects the field. */
+/** Shown while Framalade Cloud doesn't take `reopen` yet: its validator rejects the field. */
 export const REOPEN_UNAVAILABLE = "Reopening isn't available yet. Put a new version on the link to open comments again.";
 
 export function reopenRejected(e: unknown): boolean {
@@ -69,6 +69,6 @@ export interface ShareHooks {
   list(): Promise<ShareLinkSummary[]>;
   /** One project's link, if it has one. */
   link(reviewId: string): Promise<ShareLinkSummary | undefined>;
-  /** Whether `framejam login` has been run. */
+  /** Whether `framalade login` has been run. */
   signedIn(): boolean;
 }

@@ -43,7 +43,7 @@ export function storeContract(name: string, create: (dataDir: string) => Store |
     const read = (file: string | undefined) => fs.readFileSync(file!, "utf8");
 
     beforeEach(async () => {
-      tmp = fs.mkdtempSync(path.join(os.tmpdir(), "framejam-contract-"));
+      tmp = fs.mkdtempSync(path.join(os.tmpdir(), "framalade-contract-"));
       media = path.join(tmp, "media");
       fs.mkdirSync(media);
       fs.mkdirSync(path.join(tmp, "data"));

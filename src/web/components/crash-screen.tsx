@@ -9,7 +9,7 @@ export class CrashScreen extends Component<{ children: ReactNode }, { error: Err
   }
 
   componentDidCatch(error: Error) {
-    console.error("[framejam] the review page crashed", error);
+    console.error("[framalade] the review page crashed", error);
   }
 
   render() {

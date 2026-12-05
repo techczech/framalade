@@ -14,8 +14,8 @@ function keyFromSeed(label: string) {
   return { privateKey, publicKey, keyId: keyIdOf(publicKey) };
 }
 
-export const TEST_KEY = keyFromSeed("framejam catalog TEST key: public seed, not a secret");
-export const OTHER_TEST_KEY = keyFromSeed("framejam catalog second TEST key: public seed, not a secret");
+export const TEST_KEY = keyFromSeed("framalade catalog TEST key: public seed, not a secret");
+export const OTHER_TEST_KEY = keyFromSeed("framalade catalog second TEST key: public seed, not a secret");
 
 export interface TestFile {
   content: string | Buffer;

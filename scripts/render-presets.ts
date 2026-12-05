@@ -12,7 +12,7 @@ const HYPERFRAMES = process.env.HYPERFRAMES_BIN ?? "npx -y hyperframes@0.8.104";
 /** AV1 keeps 1080p previews sharp in the detail view at roughly half the size of H.264. Safari only decodes it on M3+ Macs; elsewhere it falls back to the poster. */
 const AV1 = "-c:v libsvtav1 -svtav1-params preset=4:tune=0 -crf 54 -pix_fmt yuv420p";
 const only = process.argv.slice(2);
-const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "framejam-presets-"));
+const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "framalade-presets-"));
 
 function run(cmd: string, cwd: string) {
   const res = spawnSync(cmd, { cwd, shell: true, stdio: "inherit" });

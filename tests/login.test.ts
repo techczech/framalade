@@ -22,7 +22,7 @@ import { packageRoot } from "../src/server/paths.ts";
 const run = promisify(execFile);
 
 function tmpRoot() {
-  return fs.mkdtempSync(path.join(os.tmpdir(), "framejam-auth-"));
+  return fs.mkdtempSync(path.join(os.tmpdir(), "framalade-auth-"));
 }
 
 const startPayload: DeviceStart = {
@@ -30,8 +30,8 @@ const startPayload: DeviceStart = {
   deviceCode: "dev_1",
   expiresIn: 900,
   interval: 0,
-  verificationUri: "https://app.framejam.ai/activate",
-  verificationUriComplete: "https://app.framejam.ai/activate?user_code=ABCD-EFGH",
+  verificationUri: "https://cloud.framalade.invalid/activate",
+  verificationUriComplete: "https://cloud.framalade.invalid/activate?user_code=ABCD-EFGH",
 };
 
 function fakeClient(opts: {
@@ -95,7 +95,7 @@ describe("auth.json", () => {
 });
 
 describe("cloud URL", () => {
-  const keys = ["FRAMEJAM_CLOUD_URL", "FRAMEJAM_CONVEX_URL", "FRAMECUT_CLOUD_URL", "FRAMECUT_CONVEX_URL"] as const;
+  const keys = ["FRAMALADE_CLOUD_URL", "FRAMALADE_CONVEX_URL", "FRAMECUT_CLOUD_URL", "FRAMECUT_CONVEX_URL"] as const;
   const saved = Object.fromEntries(keys.map((k) => [k, process.env[k]]));
   afterEach(() => {
     for (const k of keys) {
@@ -104,12 +104,12 @@ describe("cloud URL", () => {
     }
   });
 
-  it("defaults to production Convex and prefers FRAMEJAM_CLOUD_URL", () => {
+  it("defaults to production Convex and prefers FRAMALADE_CLOUD_URL", () => {
     for (const k of keys) delete process.env[k];
     expect(cloudUrl()).toBe(DEFAULT_CLOUD_URL);
-    process.env.FRAMEJAM_CONVEX_URL = "https://from-convex.example/";
+    process.env.FRAMALADE_CONVEX_URL = "https://from-convex.example/";
     expect(cloudUrl()).toBe("https://from-convex.example");
-    process.env.FRAMEJAM_CLOUD_URL = "https://from-cloud.example/";
+    process.env.FRAMALADE_CLOUD_URL = "https://from-cloud.example/";
     expect(cloudUrl()).toBe("https://from-cloud.example");
   });
 });
@@ -172,7 +172,7 @@ describe("createCloudClient", () => {
     const client = createCloudClient("https://cloud.test", fetchFn, { sleep: async () => {} });
     const err = await client.poll("dev_1").catch((e: unknown) => e);
     expect(err).toBeInstanceOf(CloudError);
-    expect((err as CloudError).message).toBe("Couldn't reach FrameJam Cloud.");
+    expect((err as CloudError).message).toBe("Couldn't reach Framalade Cloud.");
     expect((err as CloudError).transient).toBe(true);
     expect(attempts).toBe(RETRY_DELAYS_MS.length + 1);
   });
@@ -240,8 +240,8 @@ describe("login / logout / whoami", () => {
     });
     expect(result).toEqual({ ok: true, text: "Logged in as Ada Lovelace <ada@example.com>" });
     expect(lines[0]).toBe("Your code: ABCD-EFGH");
-    expect(lines[1]).toBe("Open https://app.framejam.ai/activate?user_code=ABCD-EFGH");
-    expect(opened).toEqual(["https://app.framejam.ai/activate?user_code=ABCD-EFGH"]);
+    expect(lines[1]).toBe("Open https://cloud.framalade.invalid/activate?user_code=ABCD-EFGH");
+    expect(opened).toEqual(["https://cloud.framalade.invalid/activate?user_code=ABCD-EFGH"]);
     expect(readAuth(root)).toEqual({ token: "tok_1", cloudUrl: cloudUrl() });
     expect(client.calls.filter((c) => c.startsWith("poll:"))).toEqual(["poll:dev_1", "poll:dev_1"]);
   });
@@ -250,9 +250,9 @@ describe("login / logout / whoami", () => {
     root = tmpRoot();
     const client = fakeClient({
       polls: [
-        new CloudError("Couldn't reach FrameJam Cloud.", true),
+        new CloudError("Couldn't reach Framalade Cloud.", true),
         { status: "pending" },
-        new CloudError("FrameJam Cloud returned 503.", true),
+        new CloudError("Framalade Cloud returned 503.", true),
         { status: "approved", token: "tok_1", tokenType: "bearer" },
       ],
     });
@@ -267,7 +267,7 @@ describe("login / logout / whoami", () => {
     let clock = 0;
     const client = fakeClient({
       start: { ...startPayload, expiresIn: 30, interval: 5 },
-      polls: Array.from({ length: 20 }, () => new CloudError("Couldn't reach FrameJam Cloud.", true)),
+      polls: Array.from({ length: 20 }, () => new CloudError("Couldn't reach Framalade Cloud.", true)),
     });
     const result = await login({
       client,
@@ -277,7 +277,7 @@ describe("login / logout / whoami", () => {
         clock += ms;
       },
     });
-    expect(result).toEqual({ ok: false, text: "Couldn't reach FrameJam Cloud before the code expired. Run framejam login again." });
+    expect(result).toEqual({ ok: false, text: "Couldn't reach Framalade Cloud before the code expired. Run framalade login again." });
     expect(client.calls.filter((c) => c.startsWith("poll:"))).toHaveLength(5);
     expect(readAuth(root)).toBeUndefined();
   });
@@ -348,14 +348,15 @@ describe("shouldOpenBrowser", () => {
   });
 });
 
-describe("framejam CLI (logged out)", () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "framejam-cli-auth-"));
+describe("framalade CLI (logged out)", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "framalade-cli-auth-"));
   afterAll(() => fs.rmSync(home, { recursive: true, force: true }));
 
   const cli = (args: string[]) =>
     run(process.execPath, ["--import", "tsx", path.join(packageRoot, "src/server/cli.ts"), ...args], {
       cwd: packageRoot,
-      env: { ...process.env, FRAMEJAM_HOME: home },
+      timeout: 5000,
+      env: { ...process.env, FRAMALADE_HOME: home, FRAMALADE_PORT: "0", FRAMALADE_CLOUD_URL: "http://127.0.0.1:1" },
     }).then(
       (r) => ({ code: 0, stdout: r.stdout, stderr: r.stderr }),
       (err: { code?: number; stdout?: string; stderr?: string }) => ({
@@ -365,29 +366,20 @@ describe("framejam CLI (logged out)", () => {
       }),
     );
 
-  it("documents login, logout and whoami on --help", async () => {
+  it("shows local commands and the default port in help", async () => {
     const out = await cli(["--help"]);
     expect(out.code).toBe(0);
-    expect(out.stdout).toContain("framejam login");
-    expect(out.stdout).toContain("framejam logout");
-    expect(out.stdout).toContain("framejam whoami");
-    expect(out.stdout).toContain("FRAMEJAM_CLOUD_URL");
-    expect(out.stdout).toContain(DEFAULT_CLOUD_URL);
-    expect(out.stdout).toContain("framejam start");
-    expect(out.stdout).toContain("framejam install");
-    expect(fs.existsSync(authPath(home))).toBe(false);
+    expect(out.stdout).toContain("http://localhost:2440");
+    expect(out.stdout).toContain("framalade start");
+    expect(out.stdout).toContain("framalade install");
+    expect(out.stdout).not.toContain("FRAMALADE_CLOUD_URL");
   });
 
-  it("whoami without a login says so and leaves auth.json missing", async () => {
-    const out = await cli(["whoami"]);
+  it.each(["login", "logout", "whoami", "cloud", "share", "pull"])("refuses the %s command", async (command) => {
+    const args = command === "login" ? [command, "--no-browser"] : [command];
+    const out = await cli(args);
     expect(out.code).toBe(1);
-    expect(out.stdout.trim()).toBe("Not logged in.");
+    expect(out.stdout.trim()).toBe("Not available in Framalade (FrameJam Cloud is the original author's hosted service).");
     expect(fs.existsSync(authPath(home))).toBe(false);
-  });
-
-  it("logout without a login is a no-op", async () => {
-    const out = await cli(["logout"]);
-    expect(out.code).toBe(0);
-    expect(out.stdout.trim()).toBe("Already logged out.");
   });
 });

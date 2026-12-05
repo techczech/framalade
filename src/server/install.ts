@@ -15,14 +15,14 @@ const label = (app: App) => APPS.find((a) => a.id === app)!.label;
 
 /** What to do once install is done: agent apps only load new plugins and MCP servers when they start. */
 export const NEXT_STEP: Record<App, string> = {
-  cursor: "Reload the Cursor window (Developer: Reload Window) so FrameJam loads.",
-  claude: "Start a new session in Claude Code (in the terminal, quit and run claude again) so FrameJam loads.",
-  codex: "Quit and reopen the ChatGPT app (or Codex) so FrameJam loads.",
+  cursor: "Reload the Cursor window (Developer: Reload Window) so Framalade loads.",
+  claude: "Start a new session in Claude Code (in the terminal, quit and run claude again) so Framalade loads.",
+  codex: "Quit and reopen the ChatGPT app (or Codex) so Framalade loads.",
 };
 
-/** The plugin's id in both marketplaces: the plugin `framejam` from the marketplace `framejam` (this GitHub repo). */
-export const PLUGIN = "framejam@framejam";
-const MARKETPLACE = "framejam";
+/** The plugin's id in both marketplaces: the plugin `framalade` from the marketplace `framalade` (this GitHub repo). */
+export const PLUGIN = "framalade@framalade";
+const MARKETPLACE = "framalade";
 
 const onPath = (bin: string) =>
   (process.env.PATH ?? "").split(path.delimiter).some((dir) => dir && fs.existsSync(path.join(dir, bin)));
@@ -79,7 +79,7 @@ const tryRun = (bin: string, args: string[]) => spawnSync(bin, args, { stdio: "i
 
 // --- Plugin installs: Claude Code, ChatGPT (Work and Codex) and Cursor ---
 
-/** Turns on background updates for the FrameJam marketplace; Claude Code leaves them off for marketplaces users add. */
+/** Turns on background updates for the Framalade marketplace; Claude Code leaves them off for marketplaces users add. */
 export function turnOnClaudeAutoUpdate(home = os.homedir()): boolean {
   const file = path.join(home, ".claude", "settings.json");
   try {
@@ -96,15 +96,15 @@ export function turnOnClaudeAutoUpdate(home = os.homedir()): boolean {
 
 function installClaudePlugin(source: string, home: string): string {
   const bin = findCli("claude", home);
-  if (!bin) throw new Error(`Couldn't find Claude Code. In Claude Code, run: /plugin install framejam --marketplace ${source}`);
+  if (!bin) throw new Error(`Couldn't find Claude Code. In Claude Code, run: /plugin install framalade --marketplace ${source}`);
   run(bin, ["plugin", "marketplace", "add", source]);
   tryRun(bin, ["plugin", "marketplace", "update", MARKETPLACE]);
   run(bin, ["plugin", "install", PLUGIN]);
   tryRun(bin, ["plugin", "update", PLUGIN]);
   const autoUpdate = turnOnClaudeAutoUpdate(home);
-  tryRun(bin, ["mcp", "remove", "-s", "user", "framejam"]);
-  removeOldSkill(path.join(home, ".claude", "skills", "framejam"));
-  return `Installed the FrameJam plugin in Claude Code${autoUpdate ? " (it updates on its own)" : ""}`;
+  tryRun(bin, ["mcp", "remove", "-s", "user", "framalade"]);
+  removeOldSkill(path.join(home, ".claude", "skills", "framalade"));
+  return `Installed the Framalade plugin in Claude Code${autoUpdate ? " (it updates on its own)" : ""}`;
 }
 
 function installCodexPlugin(source: string, home: string): string {
@@ -114,17 +114,17 @@ function installCodexPlugin(source: string, home: string): string {
   tryRun(bin, ["plugin", "marketplace", "upgrade", MARKETPLACE]);
   run(bin, ["plugin", "add", PLUGIN]);
   removeFromCodex(home);
-  removeOldSkill(path.join(home, ".codex", "skills", "framejam"));
-  removeOldSkill(path.join(home, ".agents", "skills", "framejam"));
-  return "Installed the FrameJam plugin in ChatGPT (Work and Codex)";
+  removeOldSkill(path.join(home, ".codex", "skills", "framalade"));
+  removeOldSkill(path.join(home, ".agents", "skills", "framalade"));
+  return "Installed the Framalade plugin in ChatGPT (Work and Codex)";
 }
 
-/** True when Claude Code has the FrameJam plugin, from any marketplace (ours, or the directory's `framejam@synced`). */
+/** True when Claude Code has the Framalade plugin, from any marketplace (ours, or the directory's `framalade@synced`). */
 export function claudeHasPlugin(home = os.homedir()): boolean {
   try {
     const file = path.join(home, ".claude", "plugins", "installed_plugins.json");
     const { plugins } = JSON.parse(fs.readFileSync(file, "utf8")) as { plugins?: Record<string, unknown[]> };
-    return Object.entries(plugins ?? {}).some(([id, installs]) => id.startsWith("framejam@") && installs.length > 0);
+    return Object.entries(plugins ?? {}).some(([id, installs]) => id.startsWith("framalade@") && installs.length > 0);
   } catch {
     return false;
   }
@@ -135,7 +135,7 @@ export function claudeHasPlugin(home = os.homedir()): boolean {
  * of the plugin shipped in the npm package only when Claude Code doesn't have it, or Cursor would list it twice.
  */
 function installCursorPlugin(pluginDir: string, home: string): string {
-  const dest = path.join(home, ".cursor", "plugins", "local", "framejam");
+  const dest = path.join(home, ".cursor", "plugins", "local", "framalade");
   fs.rmSync(dest, { recursive: true, force: true });
   const viaClaude = claudeHasPlugin(home);
   if (!viaClaude) {
@@ -143,16 +143,16 @@ function installCursorPlugin(pluginDir: string, home: string): string {
     fs.cpSync(pluginDir, dest, { recursive: true });
   }
   removeFromCursor(home);
-  removeOldSkill(path.join(home, ".cursor", "skills", "framejam"));
-  removeOldSkill(path.join(home, ".agents", "skills", "framejam"));
-  return viaClaude ? "Cursor uses the FrameJam plugin from Claude Code" : "Installed the FrameJam plugin in Cursor";
+  removeOldSkill(path.join(home, ".cursor", "skills", "framalade"));
+  removeOldSkill(path.join(home, ".agents", "skills", "framalade"));
+  return viaClaude ? "Cursor uses the Framalade plugin from Claude Code" : "Installed the Framalade plugin in Cursor";
 }
 
-/** Removes a FrameJam skill copy from before the plugin (`npx skills add`), and nothing else. */
+/** Removes a Framalade skill copy from before the plugin (`npx skills add`), and nothing else. */
 export function removeOldSkill(dir: string): boolean {
   try {
     const stat = fs.lstatSync(dir);
-    if (!/^name: framejam$/m.test(fs.readFileSync(path.join(dir, "SKILL.md"), "utf8"))) return false;
+    if (!/^name: framalade$/m.test(fs.readFileSync(path.join(dir, "SKILL.md"), "utf8"))) return false;
     if (stat.isSymbolicLink()) fs.unlinkSync(dir);
     else fs.rmSync(dir, { recursive: true, force: true });
     return true;
@@ -176,7 +176,7 @@ function readCursorMcp(file: string): { mcpServers?: Record<string, unknown> } {
   }
 }
 
-/** Adds (or replaces) the framejam entry in ~/.cursor/mcp.json, keeping every other server. */
+/** Adds (or replaces) the framalade entry in ~/.cursor/mcp.json, keeping every other server. */
 export function addToCursor(command: string[], home = os.homedir()): string {
   const file = cursorMcpFile(home);
   let config: { mcpServers?: Record<string, unknown> };
@@ -186,20 +186,20 @@ export function addToCursor(command: string[], home = os.homedir()): string {
     throw new Error(`${(e as Error).message} Add this under "mcpServers": ${cursorEntry(command)}`);
   }
   const [bin, ...args] = command;
-  config.mcpServers = { ...config.mcpServers, framejam: { command: bin, args } };
+  config.mcpServers = { ...config.mcpServers, framalade: { command: bin, args } };
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
   return file;
 }
 
-const cursorEntry = ([bin, ...args]: string[]) => JSON.stringify({ framejam: { command: bin, args } });
+const cursorEntry = ([bin, ...args]: string[]) => JSON.stringify({ framalade: { command: bin, args } });
 
 export function removeFromCursor(home = os.homedir()): boolean {
   const file = cursorMcpFile(home);
   try {
     const config = readCursorMcp(file);
-    if (!config.mcpServers?.framejam) return false;
-    delete config.mcpServers.framejam;
+    if (!config.mcpServers?.framalade) return false;
+    delete config.mcpServers.framalade;
     fs.writeFileSync(file, `${JSON.stringify(config, null, 2)}\n`);
     return true;
   } catch {
@@ -207,25 +207,25 @@ export function removeFromCursor(home = os.homedir()): boolean {
   }
 }
 
-/** config.toml without its [mcp_servers.framejam] tables. */
+/** config.toml without its [mcp_servers.framalade] tables. */
 function withoutCodexEntry(text: string): string[] {
   const kept: string[] = [];
   let skipping = false;
   for (const line of text.split("\n")) {
     const header = line.trim().match(/^\[\[?\s*([^\]]+?)\s*\]\]?/)?.[1];
-    if (header) skipping = header === "mcp_servers.framejam" || header.startsWith("mcp_servers.framejam.");
+    if (header) skipping = header === "mcp_servers.framalade" || header.startsWith("mcp_servers.framalade.");
     if (!skipping) kept.push(line);
   }
   while (kept.length && !kept.at(-1)!.trim()) kept.pop();
   return kept;
 }
 
-/** Adds (or replaces) [mcp_servers.framejam] in ~/.codex/config.toml without touching the rest of the file. */
+/** Adds (or replaces) [mcp_servers.framalade] in ~/.codex/config.toml without touching the rest of the file. */
 export function addToCodex(command: string[], home = os.homedir()): string {
   const file = codexConfigFile(home);
   const kept = withoutCodexEntry(fs.existsSync(file) ? fs.readFileSync(file, "utf8") : "");
   const [bin, ...args] = command;
-  const block = ["[mcp_servers.framejam]", `command = ${JSON.stringify(bin)}`, `args = ${JSON.stringify(args)}`];
+  const block = ["[mcp_servers.framalade]", `command = ${JSON.stringify(bin)}`, `args = ${JSON.stringify(args)}`];
   fs.mkdirSync(path.dirname(file), { recursive: true });
   fs.writeFileSync(file, `${[...kept, ...(kept.length ? [""] : []), ...block].join("\n")}\n`);
   return file;
@@ -243,9 +243,9 @@ export function removeFromCodex(home = os.homedir()): boolean {
 }
 
 function addToClaude(command: string[]): string {
-  if (!onPath("claude")) throw new Error(`The claude command isn't installed. Run: claude mcp add -s user framejam -- ${command.join(" ")}`);
-  spawnSync("claude", ["mcp", "remove", "-s", "user", "framejam"], { stdio: "ignore" });
-  const res = spawnSync("claude", ["mcp", "add", "-s", "user", "framejam", "--", ...command], { encoding: "utf8" });
+  if (!onPath("claude")) throw new Error(`The claude command isn't installed. Run: claude mcp add -s user framalade -- ${command.join(" ")}`);
+  spawnSync("claude", ["mcp", "remove", "-s", "user", "framalade"], { stdio: "ignore" });
+  const res = spawnSync("claude", ["mcp", "add", "-s", "user", "framalade", "--", ...command], { encoding: "utf8" });
   if (res.status !== 0) throw new Error((res.stderr || res.stdout || "claude mcp add failed").trim());
   return "Claude Code (user scope)";
 }
@@ -287,7 +287,7 @@ export interface InstallOptions {
   home?: string;
 }
 
-/** `framejam install [apps...]`: the FrameJam plugin (or, from a checkout, MCP server and skill) for each app. Never throws. */
+/** `framalade install [apps...]`: the Framalade plugin (or, from a checkout, MCP server and skill) for each app. Never throws. */
 export function install(opts: InstallOptions): Step[] {
   const home = opts.home ?? os.homedir();
   const steps: Step[] = [];
@@ -311,16 +311,16 @@ export function install(opts: InstallOptions): Step[] {
   } else {
     const command = resolveCommand(opts.mcpCommand);
     const add = { cursor: () => addToCursor(command, home), codex: () => addToCodex(command, home), claude: () => addToClaude(command) };
-    for (const app of opts.apps) attempt(app, () => `Added the framejam MCP server to ${add[app]()}`);
+    for (const app of opts.apps) attempt(app, () => `Added the framalade MCP server to ${add[app]()}`);
     try {
       installSkill(opts.skillSource, opts.apps);
-      steps.push({ ok: true, text: `Installed the FrameJam skill for ${opts.apps.map(label).join(", ")}` });
+      steps.push({ ok: true, text: `Installed the Framalade skill for ${opts.apps.map(label).join(", ")}` });
     } catch (e) {
       steps.push({ ok: false, text: (e as Error).message });
     }
   }
   const major = Number(process.versions.node.split(".")[0]);
-  if (major < 22) steps.push({ ok: false, text: `FrameJam needs Node 22 or newer (you have ${process.versions.node}). Get it from https://nodejs.org` });
+  if (major < 22) steps.push({ ok: false, text: `Framalade needs Node 22 or newer (you have ${process.versions.node}). Get it from https://nodejs.org` });
   const ffmpeg = checkFfmpeg();
   if (ffmpeg) steps.push({ ok: false, text: ffmpeg });
   return steps;

@@ -69,7 +69,7 @@ function readJson<T>(file: string): T | undefined {
 }
 
 /**
- * JSON-file store. Every call re-reads from disk so several FrameJam processes
+ * JSON-file store. Every call re-reads from disk so several Framalade processes
  * (e.g. one stdio MCP server per harness plus the web server) stay consistent.
  */
 const MAX_WORD_EDIT = 4000;
@@ -693,7 +693,7 @@ export class JsonStore implements Store {
     writeJsonAtomic(this.pickFile(pick.id), pick);
   }
 
-  /** Local projects keep no source files: that's a FrameJam Cloud feature. */
+  /** Local projects keep no source files: that's a Framalade Cloud feature. */
   sourceFor(_reviewId: string, _version: number): undefined {
     return undefined;
   }

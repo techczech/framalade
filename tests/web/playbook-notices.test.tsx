@@ -87,21 +87,21 @@ describe("Playbooks list", () => {
     catalog({ checkedAt: "2026-11-02T17:00:00.000Z" });
     await list();
     expect(text('[data-testid="playbook-card"]')).toHaveLength(3);
-    expect(text('[data-testid="playbook-updated"]')).toEqual(["Updated from framejam.ai"]);
+    expect(text('[data-testid="playbook-updated"]')).toEqual(["Updated from the configured catalog"]);
     expect(text('[data-testid="playbook-update"]')).toEqual(["Version 1.2.0 is available"]);
     expect(host.querySelector('[data-testid="playbook-update"]')!.getAttribute("title")).toBe(
-      "Your copy is 1.0.0. Version 1.2.0 is available; remove ~/.framejam/playbooks/mine to use it.",
+      "Your copy is 1.0.0. Version 1.2.0 is available; remove ~/.framalade/playbooks/mine to use it.",
     );
   });
 
-  it("says when framejam.ai was last checked, or why it couldn't be", async () => {
+  it("says when the catalog was last checked, or why it couldn't be", async () => {
     catalog({ checkedAt: "2026-11-02T17:00:00.000Z" });
     await list();
-    expect(text('[data-testid="catalog-status"]')[0]).toMatch(/^Checked framejam\.ai for new playbooks on /);
+    expect(text('[data-testid="catalog-status"]')[0]).toMatch(/^Checked the catalog for new playbooks on /);
     act(() => root.render(<div />));
     catalog({ checkedAt: "2026-11-02T17:00:00.000Z", lastError: { at: "2026-11-02T18:00:00.000Z", message: "fetch failed" } });
     await list();
-    expect(text('[data-testid="catalog-status"]')).toEqual(["Couldn't check framejam.ai for new playbooks: fetch failed"]);
+    expect(text('[data-testid="catalog-status"]')).toEqual(["Couldn't check the catalog for new playbooks: fetch failed"]);
   });
 
   it("shows no catalog line when the catalog is off or unreachable", async () => {
@@ -119,13 +119,13 @@ describe("Playbooks list", () => {
 describe("Playbook page", () => {
   it("shows the update notice on the user's copy", async () => {
     await detail("mine");
-    expect(text('[data-testid="playbook-update"]')).toEqual(["Your copy is 1.0.0. Version 1.2.0 is available; remove ~/.framejam/playbooks/mine to use it."]);
+    expect(text('[data-testid="playbook-update"]')).toEqual(["Your copy is 1.0.0. Version 1.2.0 is available; remove ~/.framalade/playbooks/mine to use it."]);
     expect(text('[data-testid="playbook-updated"]')).toEqual([]);
   });
 
-  it("says a playbook was updated from framejam.ai", async () => {
+  it("says a playbook was updated from the catalog", async () => {
     await detail("from-catalog");
-    expect(text('[data-testid="playbook-updated"]')).toEqual(["Updated from framejam.ai"]);
+    expect(text('[data-testid="playbook-updated"]')).toEqual(["Updated from the configured catalog"]);
     expect(text('[data-testid="playbook-update"]')).toEqual([]);
   });
 

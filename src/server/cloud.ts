@@ -1,16 +1,16 @@
 /**
- * FrameJam Cloud (Convex) HTTP client. Login talks to `deviceAuth.*`; sharing to `uploads.*` and `shares.*`.
+ * Framalade Cloud (Convex) HTTP client. Login talks to `deviceAuth.*`; sharing to `uploads.*` and `shares.*`.
  *
  * Uses Convex's public HTTP API (`/api/query`, `/api/mutation`, `/api/action`) so we don't take on the `convex`
  * package for a handful of calls. Tests inject a fake client or `fetch`.
  */
 import { env } from "./paths.ts";
 
-/** Production Convex deployment. Override with FRAMEJAM_CLOUD_URL or FRAMEJAM_CONVEX_URL. */
-export const DEFAULT_CLOUD_URL = "https://mellow-dalmatian-42.convex.cloud";
+/** Placeholder for builds without a hosted Convex deployment. */
+export const DEFAULT_CLOUD_URL = "https://backend.framalade.invalid";
 
-/** The web app where a cloud project's review page lives. Override with FRAMEJAM_APP_URL. */
-export const DEFAULT_APP_URL = "https://app.framejam.ai";
+/** The web app where a cloud project's review page lives. Override with FRAMALADE_APP_URL. */
+export const DEFAULT_APP_URL = "https://cloud.framalade.invalid";
 
 export function cloudReviewUrl(id: string): string {
   return `${(env("APP_URL") ?? DEFAULT_APP_URL).replace(/\/$/, "")}/p/${id}`;
@@ -143,7 +143,7 @@ async function convexCallOnce<T>(
       signal: AbortSignal.timeout(CALL_TIMEOUT_MS),
     });
   } catch {
-    throw new CloudError("Couldn't reach FrameJam Cloud.", true);
+    throw new CloudError("Couldn't reach Framalade Cloud.", true);
   }
   // Function errors come back as JSON and won't change on a retry; a gateway 5xx or 429 has no Convex body.
   const busy = res.status >= 500 || res.status === 429;
@@ -151,10 +151,10 @@ async function convexCallOnce<T>(
   try {
     body = (await res.json()) as ConvexSuccess<T> | ConvexFailure;
   } catch {
-    throw new CloudError(res.ok ? "FrameJam Cloud returned a bad response." : `FrameJam Cloud returned ${res.status}.`, busy);
+    throw new CloudError(res.ok ? "Framalade Cloud returned a bad response." : `Framalade Cloud returned ${res.status}.`, busy);
   }
   if (body?.status === "success") return body.value;
-  if (body?.status !== "error") throw new CloudError(`FrameJam Cloud returned ${res.status}.`, busy);
+  if (body?.status !== "error") throw new CloudError(`Framalade Cloud returned ${res.status}.`, busy);
   const data = body.errorData;
   if (data && typeof data === "object" && typeof (data as { message?: unknown }).message === "string") {
     const { message, status } = data as { message: string; status?: unknown };
@@ -162,7 +162,7 @@ async function convexCallOnce<T>(
   }
   const thrown = typeof data === "string" && data.trim() ? data.trim() : undefined;
   if (thrown) throw new CloudError(thrown, false, undefined, true);
-  throw new CloudError(cloudMessage(body.errorMessage) ?? `FrameJam Cloud returned ${res.status}.`, false);
+  throw new CloudError(cloudMessage(body.errorMessage) ?? `Framalade Cloud returned ${res.status}.`, false);
 }
 
 /**
@@ -174,7 +174,7 @@ export function cloudMessage(raw: string | undefined): string | undefined {
   const uncaught = raw.match(/Uncaught \w*Error: ([^\n]+)/);
   if (uncaught) return uncaught[1]!.trim();
   const plain = raw.replace(/^\[Request ID: [^\]]+\]\s*/, "").trim();
-  if (!plain || plain === "Server Error") return "FrameJam Cloud had a problem. Try again in a minute.";
+  if (!plain || plain === "Server Error") return "Framalade Cloud had a problem. Try again in a minute.";
   return plain;
 }
 
@@ -210,7 +210,7 @@ export interface PublishInput {
 
 export interface Published {
   projectId: string;
-  /** The link token; the share page is `https://www.framejam.ai/v/<token>`. */
+  /** The link token; the share page is `https://cloud.framalade.invalid/v/<token>`. */
   token: string;
   version: number;
   created: boolean;
@@ -286,7 +286,7 @@ export interface UploadRequest {
   filename: string;
   mime: string;
   kind: AssetKind;
-  /** The file's size, so FrameJam Cloud can refuse a file the account has no room for before it goes up. */
+  /** The file's size, so Framalade Cloud can refuse a file the account has no room for before it goes up. */
   bytes?: number;
 }
 
@@ -305,7 +305,7 @@ export async function requestUpload(call: (args: Record<string, unknown>) => Pro
   }
 }
 
-/** What sharing needs from FrameJam Cloud, for the signed-in user's API token. */
+/** What sharing needs from Framalade Cloud, for the signed-in user's API token. */
 export interface ShareClient {
   requestUpload(input: UploadRequest): Promise<UploadTicket>;
   registerUpload(input: RegisterInput): Promise<{ assetId: string }>;

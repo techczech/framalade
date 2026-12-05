@@ -5,10 +5,11 @@ import { Toaster } from "sonner";
 import { CrashScreen } from "@/components/crash-screen";
 import { convexCreatorBackend, creatorSource } from "@/lib/cloud-creator";
 import { ReviewPage } from "@/pages/review-page";
+import { BRAND, CLOUD_UNAVAILABLE } from "../core/brand";
 import "./index.css";
 
 /**
- * Entry of the creator build (`npm run build:creator`), served by FrameJam Cloud at `/p/<id>` to signed-in creators.
+ * Entry of the creator build (`npm run build:creator`), served by Framalade Cloud at `/p/<id>` to signed-in creators.
  * The host fills in the Convex URL and the share-link origin in `creator/index.html` and answers `/api/convex-token`
  * with a fresh Clerk token for Convex, so this bundle carries no sign-in code of its own.
  */
@@ -17,7 +18,7 @@ function meta(name: string): string | undefined {
   return value && !value.startsWith("__") ? value : undefined;
 }
 
-// framejam.ai is dark only; set here too in case the host serves its own copy of index.html.
+// The hosted page uses dark mode.
 document.documentElement.dataset.theme = "dark";
 
 async function fetchToken(): Promise<string | null> {
@@ -33,18 +34,18 @@ function Leave() {
 }
 
 const id = decodeURIComponent(window.location.pathname.match(/\/p\/([^/]+)/)?.[1] ?? "");
-const url = meta("framejam-convex-url") ?? (import.meta.env.VITE_CONVEX_URL as string | undefined);
+const url = meta("framalade-convex-url") ?? (import.meta.env.VITE_CONVEX_URL as string | undefined);
 const root = createRoot(document.getElementById("root")!);
 
-if (!url || !id) {
+if (!BRAND.cloud || !url || !id) {
   root.render(
     <main className="fc-empty fc-center" style={{ minHeight: "100dvh", justifyContent: "center" }}>
       <div className="fc-h3">This project isn't available</div>
-      <p>{url ? "The link looks incomplete." : "FrameJam Cloud isn't set up on this server."}</p>
+      <p>{!BRAND.cloud ? CLOUD_UNAVAILABLE : url ? "The link looks incomplete." : "Framalade Cloud isn't set up on this server."}</p>
     </main>,
   );
 } else {
-  const data = creatorSource(convexCreatorBackend(url, () => fetchToken()), { shareOrigin: meta("framejam-share-origin") });
+  const data = creatorSource(convexCreatorBackend(url, () => fetchToken()), { shareOrigin: meta("framalade-share-origin") });
   root.render(
     <StrictMode>
       <CrashScreen>

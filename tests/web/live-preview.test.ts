@@ -6,7 +6,7 @@ function fakeFrame() {
   const sent: Record<string, unknown>[] = [];
   const win = { postMessage: (m: Record<string, unknown>) => sent.push(m) };
   const iframe = { contentWindow: win } as unknown as HTMLIFrameElement;
-  const say = (data: Record<string, unknown>, source: unknown = win) => window.dispatchEvent(Object.assign(new Event("message"), { data: { framejam: "preview", ...data }, source }));
+  const say = (data: Record<string, unknown>, source: unknown = win) => window.dispatchEvent(Object.assign(new Event("message"), { data: { framalade: "preview", ...data }, source }));
   return { iframe, sent, say };
 }
 
@@ -23,13 +23,13 @@ describe("the live preview controller", () => {
 
     live.seek(9);
     expect(live.getTime()).toBe(6);
-    expect(sent.at(-1)).toEqual({ framejam: "preview-cmd", cmd: "seek", time: 6 });
+    expect(sent.at(-1)).toEqual({ framalade: "preview-cmd", cmd: "seek", time: 6 });
     say({ type: "state", time: 2.5, playing: false });
     expect(live.getTime()).toBe(2.5);
     live.play();
     expect(live.isPlaying()).toBe(true);
     live.setRate(2);
-    expect(sent.at(-1)).toEqual({ framejam: "preview-cmd", cmd: "rate", rate: 2 });
+    expect(sent.at(-1)).toEqual({ framalade: "preview-cmd", cmd: "rate", rate: 2 });
 
     const resolving = live.resolveAt(0.5, 0.25, 2.5);
     const ask = sent.at(-1)!;

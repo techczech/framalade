@@ -149,7 +149,7 @@ describe("the creator's data source", () => {
           hasVideo: true,
           videoUrl: "https://media.example.com/v1.mp4",
           source: { filename: "launch-source.zip", bytes: 2048, ready: true },
-          preview: { url: "https://x.convex.site/preview/k/1/2/index.html?framejam=1", edits: 2 },
+          preview: { url: "https://x.convex.site/preview/k/1/2/index.html?framalade=1", edits: 2 },
         },
       ],
       comments: [
@@ -163,7 +163,7 @@ describe("the creator's data source", () => {
     fake.pushReview(live);
     expect(fake.backend.enablePreview).toHaveBeenCalledTimes(1);
     const review = await source.review("k1");
-    expect(review.versions[0]?.preview).toEqual({ url: "https://x.convex.site/preview/k/1/2/index.html?framejam=1", edits: 2 });
+    expect(review.versions[0]?.preview).toEqual({ url: "https://x.convex.site/preview/k/1/2/index.html?framalade=1", edits: 2 });
     expect(review.comments[0]).toMatchObject({ source: "live", element: { selector: "#title" } });
     const prompt = await source.prompt("k1");
     expect(prompt).toContain("(on the live preview) Bigger");
@@ -232,10 +232,10 @@ describe("the creator's data source", () => {
 
   it("describes the share link and can make or change it", async () => {
     const { backend } = fakeBackend();
-    const source = creatorSource(backend, { shareOrigin: "https://www.framejam.ai" });
+    const source = creatorSource(backend, { shareOrigin: "https://cloud.framalade.invalid" });
     expect(await source.share!("k1")).toEqual({ shared: false });
     const made = await source.publishShare("k1");
-    expect(made).toMatchObject({ shared: true, url: "https://www.framejam.ai/v/tok", closed: false });
+    expect(made).toMatchObject({ shared: true, url: "https://cloud.framalade.invalid/v/tok", closed: false });
     const closed = await source.setShare!("k1", { revoked: true });
     expect(closed.closed).toBe(true);
     expect(backend.configure).toHaveBeenCalledWith("k1", { revoked: true });

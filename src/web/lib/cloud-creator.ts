@@ -9,9 +9,9 @@ import { cloudMessage } from "@/lib/cloud-share";
 import type { NewComment, ReviewDataSource } from "@/lib/data-source";
 
 /**
- * The creator's review page (`app.framejam.ai/p/<id>`): a cloud project read and written straight in Convex, signed
+ * The creator's review page (`cloud.framalade.invalid/p/<id>`): a cloud project read and written straight in Convex, signed
  * in with the creator's Clerk session. The shapes and function names mirror `convex/cloud.ts` in the private
- * framejam-cloud repo, whose `WireReview` is the local `Review` with file URLs instead of file paths.
+ * framalade-cloud repo, whose `WireReview` is the local `Review` with file URLs instead of file paths.
  */
 
 export interface WirePanel {
@@ -215,7 +215,7 @@ async function dataUrlBytes(dataUrl: string): Promise<Blob> {
 }
 
 export function creatorSource(backend: CreatorBackend, opts: { shareOrigin?: string; fetchFn?: typeof fetch; now?: () => number } = {}): CreatorSource {
-  const shareOrigin = opts.shareOrigin ?? "https://www.framejam.ai";
+  const shareOrigin = opts.shareOrigin ?? "https://cloud.framalade.invalid";
   const fetchFn = opts.fetchFn ?? ((...a: Parameters<typeof fetch>) => fetch(...a));
   const now = opts.now ?? Date.now;
   const views = new Map<string, WireReview | null>();

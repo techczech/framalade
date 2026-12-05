@@ -68,8 +68,8 @@ describe("a video that fails to load", () => {
   });
 
   it("tells the creator plainly that the address isn't allowed yet, without storage jargon", () => {
-    const message = blockedMessage("framejam-cloud-git-x.vercel.app");
-    expect(message).toContain("framejam-cloud-git-x.vercel.app");
+    const message = blockedMessage("framalade-cloud-git-x.vercel.app");
+    expect(message).toContain("framalade-cloud-git-x.vercel.app");
     expect(message).toMatch(/The file is fine/);
     expect(message).not.toMatch(/R2|CORS|bucket/);
     expect(GUEST_VIDEO_ERROR).not.toMatch(/R2|CORS|bucket|storage/);

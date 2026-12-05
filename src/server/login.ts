@@ -55,7 +55,7 @@ export async function login(opts: AuthCommandOpts = {}): Promise<CommandResult> 
   try {
     started = await client.start();
   } catch (err) {
-    return { ok: false, text: err instanceof Error ? err.message : "Couldn't reach FrameJam Cloud." };
+    return { ok: false, text: err instanceof Error ? err.message : "Couldn't reach Framalade Cloud." };
   }
   const url = started.verificationUriComplete || started.verificationUri;
   write(`Your code: ${started.userCode}`);
@@ -77,7 +77,7 @@ export async function login(opts: AuthCommandOpts = {}): Promise<CommandResult> 
         unreachable = true;
         continue;
       }
-      return { ok: false, text: err instanceof Error ? err.message : "Couldn't reach FrameJam Cloud." };
+      return { ok: false, text: err instanceof Error ? err.message : "Couldn't reach Framalade Cloud." };
     }
     unreachable = false;
     if (poll.status === "approved") {
@@ -90,11 +90,11 @@ export async function login(opts: AuthCommandOpts = {}): Promise<CommandResult> 
         return { ok: true, text: "Logged in." };
       }
     }
-    if (poll.status === "expired") return { ok: false, text: "The code expired. Run framejam login again." };
-    if (poll.status === "unknown") return { ok: false, text: "This login code isn't valid. Run framejam login again." };
+    if (poll.status === "expired") return { ok: false, text: "The code expired. Run framalade login again." };
+    if (poll.status === "unknown") return { ok: false, text: "This login code isn't valid. Run framalade login again." };
   }
-  if (unreachable) return { ok: false, text: "Couldn't reach FrameJam Cloud before the code expired. Run framejam login again." };
-  return { ok: false, text: "The code expired. Run framejam login again." };
+  if (unreachable) return { ok: false, text: "Couldn't reach Framalade Cloud before the code expired. Run framalade login again." };
+  return { ok: false, text: "The code expired. Run framalade login again." };
 }
 
 export async function logout(opts: AuthCommandOpts = {}): Promise<CommandResult> {
@@ -118,6 +118,6 @@ export async function whoami(opts: AuthCommandOpts = {}): Promise<CommandResult>
     const user = await resolveClient(opts, auth.cloudUrl).whoami(auth.token);
     return { ok: true, text: formatAccount(user) };
   } catch (err) {
-    return { ok: false, text: err instanceof Error ? err.message : "Couldn't reach FrameJam Cloud." };
+    return { ok: false, text: err instanceof Error ? err.message : "Couldn't reach Framalade Cloud." };
   }
 }

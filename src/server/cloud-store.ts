@@ -1,5 +1,5 @@
 /**
- * Cloud mode's store (H2.1): a creator's projects live in FrameJam Cloud instead of `~/.framejam`, and this class is
+ * Cloud mode's store (H2.1): a creator's projects live in Framalade Cloud instead of `~/.framalade`, and this class is
  * the local app's view of them. It implements the same `Store` as `JsonStore`, with the same rules; the project, its
  * versions, comments, rounds and resolve state are kept by the cloud (`convex/cloud.ts`), and everything that isn't a
  * project (picks, app state, the style and playbook libraries) stays on this computer.
@@ -369,7 +369,7 @@ export class CloudStore implements Store {
     let total = source?.bytes ?? 0;
     for (const file of files) {
       const bytes = fs.statSync(file).size;
-      if (bytes > MAX_UPLOAD_BYTES) throw new StoreError(`${path.basename(file)} is larger than 5 GB, which FrameJam Cloud doesn't support yet.`);
+      if (bytes > MAX_UPLOAD_BYTES) throw new StoreError(`${path.basename(file)} is larger than 5 GB, which Framalade Cloud doesn't support yet.`);
       total += bytes;
     }
     const key = media.panels?.length ? `panels:${createHash("sha1").update(panelsKey(media.panels)).digest("hex")}` : `video:${media.videoPath}`;
@@ -800,7 +800,7 @@ export class CloudStore implements Store {
     try {
       const ticket = await this.api.requestUpload({ filename: name, mime: "image/jpeg", kind: "frame", bytes: jpeg.byteLength });
       const res = await this.fetchFn(ticket.uploadUrl, { method: "PUT", headers: { "Content-Type": "image/jpeg" }, body: jpeg as BodyInit });
-      if (!res.ok) throw new Error(`Uploading to FrameJam Cloud failed (${res.status}).`);
+      if (!res.ok) throw new Error(`Uploading to Framalade Cloud failed (${res.status}).`);
       const { assetId } = await this.api.registerUpload({ storageKey: ticket.storageKey, bytes: jpeg.byteLength, mime: "image/jpeg" });
       await guard(this.api.setCommentFrame(reviewId, commentId, assetId));
     } catch (err) {
@@ -814,7 +814,7 @@ export class CloudStore implements Store {
     return name;
   }
 
-  /** A pointing phrase's frame stays on this computer until FrameJam Cloud keeps voice on cloud projects. */
+  /** A pointing phrase's frame stays on this computer until Framalade Cloud keeps voice on cloud projects. */
   private async savePointFrame(reviewId: string, commentId: string, jpeg: Uint8Array, point: number): Promise<string> {
     const comment = (await this.getReview(reviewId)).comments.find((c) => c.id === commentId);
     if (!comment) throw new StoreError(`Comment not found: ${commentId}`, 404);

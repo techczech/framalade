@@ -85,7 +85,7 @@ interface P {
 
 export const R2 = "https://r2.test";
 
-/** A fake FrameJam Cloud with the same rules as `convex/cloud.ts`, in memory, plus a fake R2 behind `fetch`. */
+/** A fake Framalade Cloud with the same rules as `convex/cloud.ts`, in memory, plus a fake R2 behind `fetch`. */
 export class FakeCloud implements CloudApi {
   readonly url = "https://fake.convex.cloud";
   readonly projects = new Map<string, P>();

@@ -42,7 +42,7 @@ export interface ReviewDataSource {
   panelUrl(id: string, version: number, panel: number): string;
 }
 
-/** The local FrameJam server. */
+/** The local Framalade server. */
 export const localDataSource: ReviewDataSource = {
   review: api.review,
   subscribe(id, onChange) {

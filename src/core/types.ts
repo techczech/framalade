@@ -80,7 +80,7 @@ export interface ReviewComment {
   batchId?: string;
   resolvedAt?: string;
   resolution?: { note?: string; version: number };
-  /** A guest who commented on a shared link (FrameJam Cloud); comments the creator wrote have none. */
+  /** A guest who commented on a shared link (Framalade Cloud); comments the creator wrote have none. */
   author?: string;
   /** The comment's id in the cloud, so pulling it twice adds it once. */
   cloudId?: string;
@@ -90,7 +90,7 @@ export interface ReviewComment {
   voice?: VoiceComment;
   /** A wording change made in the transcript: the words spoken in the range now, and what they should say instead. */
   wordEdit?: WordEdit;
-  /** Written on the live composition preview (FrameJam Cloud) instead of the render. */
+  /** Written on the live composition preview (Framalade Cloud) instead of the render. */
   source?: "live";
   element?: ElementInfo;
 }
@@ -130,7 +130,7 @@ export interface ReviewVersion {
   /** Folder the panels came from; add_version re-reads it when given nothing new. */
   panelsDir?: string;
   /** What's said in the video, parsed into timed words and kept as a file inside the review folder. */
-  /** Without `sourcePath`, FrameJam transcribed the render itself. */
+  /** Without `sourcePath`, Framalade transcribed the render itself. */
   transcript?: { file: string; sourcePath?: string; words: number };
   note?: string;
   /** Handoff notes (H2.6): what changed, which comments it answers, how to continue the project. */
@@ -144,7 +144,7 @@ export interface ReviewVersion {
   batchId?: string;
   /** Set when the user reopened this version after the agent already received its comments. */
   reopenedFrom?: string;
-  /** Cloud projects only: where the version's files are on their way to FrameJam Cloud. Left out once they're there. */
+  /** Cloud projects only: where the version's files are on their way to Framalade Cloud. Left out once they're there. */
   upload?: VersionUpload;
   /**
    * Cloud projects only: the composition in `source`, playable in a sandboxed iframe on another origin. `edits` counts
@@ -153,7 +153,7 @@ export interface ReviewVersion {
   preview?: { url: string; edits: number };
 }
 
-/** A version's source zip (H2.6). `ready` once it is in FrameJam Cloud and can be downloaded. */
+/** A version's source zip (H2.6). `ready` once it is in Framalade Cloud and can be downloaded. */
 export interface VersionSource {
   filename: string;
   bytes: number;
@@ -194,9 +194,9 @@ export interface Review {
   styleId?: string;
   /** Computed by the API, not stored: an agent is in (or between) wait_for_feedback calls for this review. */
   agentListening?: boolean;
-  /** The agent's FrameJam process started before the current build, so it may lack newer features (like the listening heartbeat). */
+  /** The agent's Framalade process started before the current build, so it may lack newer features (like the listening heartbeat). */
   agentOutdated?: boolean;
-  /** Computed by the API, not stored: this project lives in FrameJam Cloud. */
+  /** Computed by the API, not stored: this project lives in Framalade Cloud. */
   cloud?: boolean;
 }
 
@@ -267,7 +267,7 @@ export interface PresetStyle {
 }
 
 export interface PresetSummary extends PresetStyle {
-  /** Where this copy came from. "catalog" means it was updated from framejam.ai. */
+  /** Where this copy came from. "catalog" means it was updated from the catalog. */
   source?: "bundled" | "catalog" | "user";
   hasPreview: boolean;
   hasPoster: boolean;
@@ -315,7 +315,7 @@ export interface Playbook {
   tagline: string;
   description: string;
   version: string;
-  /** Oldest FrameJam (major.minor.patch) that can use this playbook. Apps older than this skip a downloaded copy. */
+  /** Oldest Framalade (major.minor.patch) that can use this playbook. Apps older than this skip a downloaded copy. */
   minAppVersion?: string;
   creator: PlaybookCreator;
   inspiredBy?: { name: string; url?: string }[];
@@ -352,7 +352,7 @@ export interface PlaybookExampleSummary extends PlaybookExample {
 
 export interface PlaybookSummary extends Omit<Playbook, "featuredStyles" | "examples"> {
   builtin: boolean;
-  /** Where this copy came from. "catalog" means it was updated from framejam.ai. */
+  /** Where this copy came from. "catalog" means it was updated from the catalog. */
   source?: "bundled" | "catalog" | "user";
   /** Set when this is the user's own copy and the app has a higher version of it. */
   newerVersion?: string;

@@ -3,6 +3,7 @@ import path from "node:path";
 import { WebStandardStreamableHTTPServerTransport } from "@modelcontextprotocol/sdk/server/webStandardStreamableHttp.js";
 import { Hono } from "hono";
 import { streamSSE } from "hono/streaming";
+import { BRAND, CLOUD_UNAVAILABLE } from "../core/brand.ts";
 import { feedbackPrompt, latestComments, versionComments } from "../core/feedback.ts";
 import { sendFile, safeJoin } from "./files.ts";
 import { createMcpServer, type McpContext } from "./mcp.ts";
@@ -34,14 +35,14 @@ export function createApp(ctx: McpContext) {
 
   app.onError((err, c) => {
     if (err instanceof StoreError) return c.json({ error: err.message }, err.status);
-    console.error("[framejam]", err);
+    console.error("[framalade]", err);
     return c.json({ error: err.message || "Internal error" }, 500);
   });
 
   app.get("/api/health", async (c) =>
     c.json({
       ok: true,
-      app: "framejam",
+      app: "framalade",
       version: VERSION,
       pid: process.pid,
       dataDir: store.root,
@@ -141,6 +142,7 @@ export function createApp(ctx: McpContext) {
 
   /** The project's share link, if it has one: which versions are on it, the approvals pulled so far and the link's settings. */
   app.get("/api/reviews/:id/share", async (c) => {
+    if (!BRAND.cloud) return c.json({ error: CLOUD_UNAVAILABLE }, 404);
     const id = c.req.param("id");
     await store.getReview(id);
     const state = await loadShareState(store, id);
@@ -149,6 +151,7 @@ export function createApp(ctx: McpContext) {
 
   /** Turns the approved link's download on or off, revokes the link, or reopens an approved one for comments. */
   app.post("/api/reviews/:id/share/settings", async (c) => {
+    if (!BRAND.cloud) return c.json({ error: CLOUD_UNAVAILABLE }, 404);
     const id = c.req.param("id");
     await store.getReview(id);
     const body = (await c.req.json().catch(() => ({}))) as { allowDownload?: unknown; revoked?: unknown; showNotes?: unknown; reopen?: unknown };
@@ -171,7 +174,7 @@ export function createApp(ctx: McpContext) {
     const id = c.req.param("id");
     await store.getReview(id);
     // The listening flag can expire without any file changing, so it's part of the fingerprint.
-    const fingerprint = async () => `${await store.reviewMtime(id)}:${shareStateMtime(store.root, id)}:${await store.agentListening(id)}:${await store.agentOutdated()}`;
+    const fingerprint = async () => `${await store.reviewMtime(id)}:${BRAND.cloud ? shareStateMtime(store.root, id) : 0}:${await store.agentListening(id)}:${await store.agentOutdated()}`;
     return streamSSE(c, async (stream) => {
       let last = await fingerprint();
       let alive = true;
@@ -398,7 +401,7 @@ export function createApp(ctx: McpContext) {
     const index = path.join(webDistDir, "index.html");
     if (fs.existsSync(index)) return sendFile(index, c.req.raw);
     return c.html(
-      "<p style='font-family:sans-serif'>The FrameJam UI is not built yet. Run <code>npm run build</code>, or use <code>npm run dev</code> and open port 2401.</p>",
+      "<p style='font-family:sans-serif'>The Framalade UI is not built yet. Run <code>npm run build</code>, or use <code>npm run dev</code> and open port 2441.</p>",
     );
   });
 

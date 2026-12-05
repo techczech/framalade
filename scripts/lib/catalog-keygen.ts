@@ -21,7 +21,7 @@ export function generateCatalogKey(options: { spare?: boolean }, runWithInput: R
   const spki = publicKey.export({ format: "der", type: "spki" }).toString("base64");
   const secret = privateKey.export({ format: "der", type: "pkcs8" }).toString("base64");
   const keyId = keyIdOf(spki);
-  const label = `FrameJam catalog signing key (${options.spare ? "spare" : "active"})`;
+  const label = `Framalade catalog signing key (${options.spare ? "spare" : "active"})`;
   runWithInput("security", ["-i"], `add-generic-password -a ${keyId} -s ${KEYCHAIN_SERVICE} -l "${label}" -T "" -w ${secret}\n`);
   // Metadata only: no -w, so this neither prints nor reads the key.
   try {

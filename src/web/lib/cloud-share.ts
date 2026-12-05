@@ -5,11 +5,11 @@ import type { CommentKind, Review, ReviewComment, ReviewVersion } from "@/lib/ap
 import type { NewComment, ReviewDataSource } from "@/lib/data-source";
 
 /**
- * The share page's data: a link on FrameJam Cloud (`www.framejam.ai/v/<token>`) instead of the local server. The
+ * The share page's data: a link on Framalade Cloud (`cloud.framalade.invalid/v/<token>`) instead of the local server. The
  * review id is the link token. Sent comments and approvals come live from Convex (`guest.view`); a guest's own
  * comments stay in this browser as drafts until they press Send, like a local review before Finish.
  *
- * `ShareView` and the function names mirror `convex/guest.ts` in the private framejam-cloud repo.
+ * `ShareView` and the function names mirror `convex/guest.ts` in the private framalade-cloud repo.
  */
 
 export interface ShareView {
@@ -72,7 +72,7 @@ export interface SentComment {
   wholeVideo?: boolean;
   text: string;
   drawing?: number[][];
-  /** The draft's id: FrameJam Cloud keeps one comment per id, so a send retried after a lost response isn't doubled. */
+  /** The draft's id: Framalade Cloud keeps one comment per id, so a send retried after a lost response isn't doubled. */
   clientId?: string;
   frame?: { key: string; bytes: number };
   voice?: { id: string; points: Array<{ phrase: string; at: number; time: number; x?: number; y?: number; drawing?: number[][]; frame?: { key: string; bytes: number } }> };
@@ -200,9 +200,9 @@ export interface CloudShareSource extends ReviewDataSource {
   download(id: string): Promise<string>;
 }
 
-const GUEST_KEY = "framejam:guest";
-const draftsKey = (link: string) => `framejam:drafts:${link}`;
-const approvedKey = (link: string) => `framejam:approved:${link}`;
+const GUEST_KEY = "framalade:guest";
+const draftsKey = (link: string) => `framalade:drafts:${link}`;
+const approvedKey = (link: string) => `framalade:approved:${link}`;
 
 function readJson<T>(storage: Storage, key: string, fallback: T): T {
   try {

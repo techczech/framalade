@@ -12,12 +12,12 @@ import os from "node:os";
 import path from "node:path";
 import puppeteer, { type Page } from "puppeteer-core";
 
-const base = (process.env.FRAMEJAM_URL ?? "http://localhost:2400").replace(/\/$/, "");
+const base = (process.env.FRAMALADE_URL ?? "http://localhost:2440").replace(/\/$/, "");
 const outDir = path.resolve(process.env.OUT_DIR ?? "artifacts");
 const chrome = process.env.CHROME_PATH ?? ["/usr/local/bin/google-chrome", "/usr/bin/google-chrome", "/usr/bin/chromium"].find(fs.existsSync);
 fs.mkdirSync(outDir, { recursive: true });
 
-const reviewFile = path.join(os.tmpdir(), "framejam-e2e-review.json");
+const reviewFile = path.join(os.tmpdir(), "framalade-e2e-review.json");
 for (let i = 0; i < 60 && !fs.existsSync(reviewFile); i++) await new Promise((r) => setTimeout(r, 500));
 const { url } = JSON.parse(fs.readFileSync(reviewFile, "utf8")) as { url: string };
 const reviewPath = new URL(url).pathname;

@@ -8,7 +8,7 @@ import type { TranscriptionStatus } from "../core/types.ts";
 import { dataDir, env } from "./paths.ts";
 import { hasFfmpeg } from "./thumbs.ts";
 
-/** The model FrameJam downloads when none is installed: multilingual, accurate and fast on a laptop. */
+/** The model Framalade downloads when none is installed: multilingual, accurate and fast on a laptop. */
 export const SPEECH_MODEL = {
   file: "ggml-large-v3-turbo-q5_0.bin",
   url: "https://huggingface.co/ggerganov/whisper.cpp/resolve/main/ggml-large-v3-turbo-q5_0.bin",
@@ -32,7 +32,7 @@ export function findWhisper(): string | undefined {
   return onPath("whisper-cli") ?? onPath("whisper-cpp");
 }
 
-/** A whisper.cpp model already on this computer: FrameJam's own, or one another tool downloaded. */
+/** A whisper.cpp model already on this computer: Framalade's own, or one another tool downloaded. */
 export function findModel(): string | undefined {
   const configured = env("WHISPER_MODEL");
   if (configured) return fs.existsSync(configured) ? configured : undefined;
@@ -160,7 +160,7 @@ export function createTranscriber(store: Store) {
     if (!video) throw new Error("The render for this version is missing");
     const { whisper, model } = tools();
     if (!whisper || !model) throw new Error("whisper.cpp isn't installed");
-    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "framejam-transcribe-"));
+    const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "framalade-transcribe-"));
     try {
       const wav = path.join(tmp, "audio.wav");
       const audio = await exec("ffmpeg", ["-v", "error", "-y", "-i", video, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", wav]);

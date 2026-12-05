@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from "react";
-import { DOCS_URL, HomeHeader } from "@/components/header";
+import { HomeHeader } from "@/components/header";
+import { DOCS_URL } from "../../core/brand";
 import { SetupSteps } from "@/components/setup-steps";
 import { isOffline, Offline } from "@/components/states";
 import { agentLabel, api, type Health } from "@/lib/api";

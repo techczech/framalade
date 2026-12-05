@@ -7,20 +7,21 @@ import { afterAll, beforeAll, describe, expect, it } from "vitest";
 import { packageRoot } from "../src/server/paths.ts";
 import { fixturePreset, parse, type ToolResult } from "./helpers.ts";
 
-// Same launch path Cursor and Claude Code use: `framejam --stdio` as a child process.
-describe("stdio transport (how Cursor and Claude Code launch framejam)", () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "framejam-stdio-"));
+// Same launch path Cursor and Claude Code use: `framalade --stdio` as a child process.
+describe("stdio transport (how Cursor and Claude Code launch framalade)", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "framalade-stdio-"));
   const port = 4600 + Math.floor(Math.random() * 300);
   let client: Client;
 
   beforeAll(async () => {
+    fs.writeFileSync(path.join(home, "cloud.json"), JSON.stringify({ enabled: true }));
     client = new Client({ name: "stdio-test", version: "0.0.0" });
     await client.connect(
       new StdioClientTransport({
         command: process.execPath,
         args: ["--import", "tsx", path.join(packageRoot, "src/server/cli.ts"), "--stdio"],
         cwd: packageRoot,
-        env: { ...process.env, FRAMEJAM_HOME: home, FRAMEJAM_PORT: String(port) } as Record<string, string>,
+        env: { ...process.env, FRAMALADE_HOME: home, FRAMALADE_PORT: String(port) } as Record<string, string>,
         stderr: "pipe",
       }),
     );
@@ -33,7 +34,10 @@ describe("stdio transport (how Cursor and Claude Code launch framejam)", () => {
 
   it("serves MCP on stdio and hosts the review UI on the HTTP port", async () => {
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(17);
+    expect(tools).toHaveLength(15);
+    expect(tools.map((tool) => tool.name)).not.toContain("share_project");
+    expect(tools.map((tool) => tool.name)).not.toContain("list_share_links");
+    expect(tools.find((tool) => tool.name === "open_review")?.inputSchema.properties).not.toHaveProperty("share");
 
     const opened = parse(
       (await client.callTool({
@@ -43,13 +47,17 @@ describe("stdio transport (how Cursor and Claude Code launch framejam)", () => {
     );
     expect(opened.url).toBe(`http://localhost:${port}/review/${opened.reviewId}`);
 
-    let health: { app?: string } = {};
-    for (let i = 0; i < 40 && health.app !== "framejam"; i++) {
+    let health: { app?: string; cloud?: { on: boolean; signedOut: boolean } } = {};
+    for (let i = 0; i < 40 && health.app !== "framalade"; i++) {
       health = await fetch(`http://127.0.0.1:${port}/api/health`).then((r) => r.json()).catch(() => ({}));
-      if (health.app !== "framejam") await new Promise((r) => setTimeout(r, 100));
+      if (health.app !== "framalade") await new Promise((r) => setTimeout(r, 100));
     }
-    expect(health.app).toBe("framejam");
+    expect(health.app).toBe("framalade");
+    expect(health.cloud).toEqual({ on: false, signedOut: false });
     const review = await fetch(`http://127.0.0.1:${port}/api/reviews/${opened.reviewId}`).then((r) => r.json());
     expect(review.title).toBe("stdio teaser");
+    const share = `http://127.0.0.1:${port}/api/reviews/${opened.reviewId}/share`;
+    expect((await fetch(share)).status).toBe(404);
+    expect((await fetch(`${share}/settings`, { method: "POST" })).status).toBe(404);
   });
 });

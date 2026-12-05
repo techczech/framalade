@@ -3,7 +3,7 @@ import { useEffect, useState } from "react";
 import { CodeBlock } from "@/components/setup-steps";
 import { api, type SkillStatus, type UpdateInfo } from "@/lib/api";
 
-const DISMISSED_KEY = "framejam:update-dismissed";
+const DISMISSED_KEY = "framalade:update-dismissed";
 
 function readDismissed() {
   try {
@@ -15,7 +15,7 @@ function readDismissed() {
 
 /**
  * One line on the Projects page when a newer version is on npm, or when an installed copy of the agent skill is older
- * than the one this FrameJam ships, with the command that updates everything.
+ * than the one this Framalade ships, with the command that updates everything.
  */
 export function UpdateNotice() {
   const [info, setInfo] = useState<UpdateInfo | null>(null);
@@ -41,15 +41,15 @@ export function UpdateNotice() {
     info?.outdated && info.latest
       ? {
           key: info.latest,
-          title: `FrameJam ${info.latest} is out.`,
+          title: `Framalade ${info.latest} is out.`,
           body: `You have ${info.current}. Paste this in a terminal, then restart your agent:`,
           command: info.command,
         }
       : skill?.outdated && skill.current !== null
         ? {
             key: `skill-${skill.current}`,
-            title: "Your FrameJam skill is out of date.",
-            body: "Your agent is following older instructions than this FrameJam expects. Paste this in a terminal, then restart your agent:",
+            title: "Your Framalade skill is out of date.",
+            body: "Your agent is following older instructions than this Framalade expects. Paste this in a terminal, then restart your agent:",
             command: skill.command,
           }
         : null;

@@ -21,8 +21,8 @@ try {
   );
   console.log(`Key id:     ${keyId}`);
   console.log(`Public key: ${publicKey}`);
-  console.log(`\nThe private key is in your login Keychain (service framejam-catalog-signing, account ${keyId}).`);
-  console.log(`Check it exists without showing it: security find-generic-password -s framejam-catalog-signing -a ${keyId}`);
+  console.log(`\nThe private key is in your login Keychain (service framalade-catalog-signing, account ${keyId}).`);
+  console.log(`Check it exists without showing it: security find-generic-password -s framalade-catalog-signing -a ${keyId}`);
   console.log("Next: put both public keys in src/server/catalog-keys.ts (docs/catalog.md, step B).");
 } catch (err) {
   console.error((err as Error).message);

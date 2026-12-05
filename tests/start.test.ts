@@ -9,13 +9,13 @@ import { VERSION } from "../src/server/version.ts";
 
 const run = promisify(execFile);
 
-describe("framejam start", () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "framejam-start-"));
+describe("framalade start", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "framalade-start-"));
   const port = 4900 + Math.floor(Math.random() * 300);
   const start = () =>
     run(process.execPath, ["--import", "tsx", path.join(packageRoot, "src/server/cli.ts"), "start"], {
       cwd: packageRoot,
-      env: { ...process.env, FRAMEJAM_HOME: home, FRAMEJAM_PORT: String(port) },
+      env: { ...process.env, FRAMALADE_HOME: home, FRAMALADE_PORT: String(port) },
     });
   let pid: number | undefined;
 
@@ -26,31 +26,31 @@ describe("framejam start", () => {
 
   it("starts the UI in the background, prints the URL and exits; a second start reuses it", async () => {
     const first = await start();
-    expect(first.stdout.trim()).toBe(`FrameJam is running at http://localhost:${port}`);
+    expect(first.stdout.trim()).toBe(`Framalade is running at http://localhost:${port}`);
 
     const health = await fetch(`http://127.0.0.1:${port}/api/health`).then((r) => r.json());
-    expect(health.app).toBe("framejam");
+    expect(health.app).toBe("framalade");
     expect(health.dataDir).toBe(home);
     pid = health.pid;
     expect(fs.existsSync(path.join(home, "server.log"))).toBe(true);
 
     const second = await start();
-    expect(second.stdout.trim()).toBe(`FrameJam is already running at http://localhost:${port}`);
+    expect(second.stdout.trim()).toBe(`Framalade is already running at http://localhost:${port}`);
     expect((await fetch(`http://127.0.0.1:${port}/api/health`).then((r) => r.json())).pid).toBe(pid);
   });
 });
 
-describe("framejam start with an older UI already running", () => {
-  const home = fs.mkdtempSync(path.join(os.tmpdir(), "framejam-old-"));
+describe("framalade start with an older UI already running", () => {
+  const home = fs.mkdtempSync(path.join(os.tmpdir(), "framalade-old-"));
   const port = 5300 + Math.floor(Math.random() * 300);
-  /** Stands in for a FrameJam left running by an older install: same health shape, old version, same kind of command line. */
-  const fake = path.join(home, "framejam", "cli.js");
+  /** Stands in for a Framalade left running by an older install: same health shape, old version, same kind of command line. */
+  const fake = path.join(home, "framalade", "cli.js");
   const children: ChildProcess[] = [];
   const health = () => fetch(`http://127.0.0.1:${port}/api/health`).then((r) => r.json());
   const start = () =>
     run(process.execPath, ["--import", "tsx", path.join(packageRoot, "src/server/cli.ts"), "start"], {
       cwd: packageRoot,
-      env: { ...process.env, FRAMEJAM_HOME: home, FRAMEJAM_PORT: String(port) },
+      env: { ...process.env, FRAMALADE_HOME: home, FRAMALADE_PORT: String(port) },
     });
   const launchOld = async (...args: string[]) => {
     const child = spawn(process.execPath, [fake, ...args, "--port", String(port)], { stdio: "ignore" });
@@ -70,7 +70,7 @@ describe("framejam start with an older UI already running", () => {
 const port = Number(process.argv[process.argv.indexOf("--port") + 1]);
 http.createServer((req, res) => {
   res.setHeader("content-type", "application/json");
-  res.end(JSON.stringify({ ok: true, app: "framejam", version: "0.0.1", pid: process.pid, dataDir: ${JSON.stringify(home)} }));
+  res.end(JSON.stringify({ ok: true, app: "framalade", version: "0.0.1", pid: process.pid, dataDir: ${JSON.stringify(home)} }));
 }).listen(port, "127.0.0.1");`,
     );
   });
@@ -89,8 +89,8 @@ http.createServer((req, res) => {
     expect((await health()).version).toBe("0.0.1");
 
     const out = await start();
-    expect(out.stdout).toContain("Updated the FrameJam UI from 0.0.1");
-    expect(out.stdout).toContain(`FrameJam is running at http://localhost:${port}`);
+    expect(out.stdout).toContain("Updated the Framalade UI from 0.0.1");
+    expect(out.stdout).toContain(`Framalade is running at http://localhost:${port}`);
     const now = await health();
     expect(now.version).toBe(VERSION);
     expect(now.pid).not.toBe(old.pid);
@@ -99,7 +99,7 @@ http.createServer((req, res) => {
   it("never stops an older agent process (--stdio) that is hosting the UI", async () => {
     const old = await launchOld("--stdio", "serve");
     const out = await start();
-    expect(out.stdout.trim()).toBe(`FrameJam is already running at http://localhost:${port}`);
+    expect(out.stdout.trim()).toBe(`Framalade is already running at http://localhost:${port}`);
     expect((await health()).pid).toBe(old.pid);
   });
 });

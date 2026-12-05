@@ -9,7 +9,6 @@ export const MAX_STROKES = 40;
 const MAX_POINTS = 600;
 /** Skip points closer than this to the last one (in frame widths), so strokes stay small. */
 const MIN_STEP = 0.004;
-const STROKE_COLOR = "#d4ff3a";
 
 const round = (n: number) => Math.round(Math.min(1, Math.max(0, n)) * 10_000) / 10_000;
 
@@ -111,7 +110,7 @@ export async function burnFrame(base: string | undefined, { pin, strokes }: { pi
       g.strokeStyle = "rgba(0, 0, 0, .55)";
       g.stroke();
       g.lineWidth = Math.max(2.5, canvas.width / 180);
-      g.strokeStyle = STROKE_COLOR;
+      g.strokeStyle = getComputedStyle(document.documentElement).getPropertyValue("--accent").trim();
       g.stroke();
     }
     if (pin) drawPin(canvas, pin.x, pin.y);

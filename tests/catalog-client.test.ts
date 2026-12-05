@@ -9,7 +9,7 @@ import { FAKE_URL, OTHER_TEST_KEY, TEST_KEY, fakeServer, makeCatalog, type TestI
 
 const temps: string[] = [];
 const tmp = () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "framejam-catalog-client-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "framalade-catalog-client-"));
   temps.push(dir);
   return dir;
 };
@@ -68,22 +68,23 @@ const folders = (root: string) =>
 describe("off switches", () => {
   const cfg = (vars: Record<string, string>, installed: boolean) => catalogConfig((name) => vars[name], installed);
 
-  it("is on for an installed copy with the default URL", () => {
-    expect(cfg({}, true)).toMatchObject({ enabled: true, url: "https://www.framejam.ai/catalog/v1", extraKeys: [] });
+  it("is off for an installed copy until a catalog is configured", () => {
+    expect(cfg({}, true)).toMatchObject({ enabled: false, url: "", extraKeys: [], reason: "not-configured" });
+    expect(cfg({ CATALOG_URL: "https://x.test/catalog/" }, true)).toMatchObject({ enabled: true, url: "https://x.test/catalog" });
   });
 
-  it("FRAMEJAM_CATALOG_URL=off turns it off, in any case", () => {
+  it("FRAMALADE_CATALOG_URL=off turns it off, in any case", () => {
     for (const value of ["off", "OFF", " off "]) expect(cfg({ CATALOG_URL: value }, true)).toMatchObject({ enabled: false, reason: "env-off" });
     expect(cfg({ CATALOG_URL: "off" }, false)).toMatchObject({ enabled: false, reason: "env-off" });
   });
 
-  it("FRAMEJAM_NO_UPDATE_CHECK turns it off, even with a URL", () => {
+  it("FRAMALADE_NO_UPDATE_CHECK turns it off, even with a URL", () => {
     expect(cfg({ NO_UPDATE_CHECK: "1" }, true)).toMatchObject({ enabled: false, reason: "no-update-check" });
     expect(cfg({ NO_UPDATE_CHECK: "1", CATALOG_URL: "https://example.com/c" }, false)).toMatchObject({ enabled: false, reason: "no-update-check" });
   });
 
   it("is off in a source checkout unless a URL is set", () => {
-    expect(cfg({}, false)).toMatchObject({ enabled: false, reason: "source-checkout" });
+    expect(cfg({}, false)).toMatchObject({ enabled: false, reason: "not-configured" });
     expect(cfg({ CATALOG_URL: "http://localhost:9/catalog/v1/" }, false)).toMatchObject({ enabled: true, url: "http://localhost:9/catalog/v1" });
   });
 
@@ -91,22 +92,22 @@ describe("off switches", () => {
     for (const url of ["ftp://x/y", "file:///tmp/c", "not a url"]) expect(cfg({ CATALOG_URL: url }, true)).toMatchObject({ enabled: false, reason: "invalid-url" });
   });
 
-  it("trusts FRAMEJAM_CATALOG_PUBLIC_KEY only in a source checkout", () => {
+  it("trusts FRAMALADE_CATALOG_PUBLIC_KEY only in a source checkout", () => {
     expect(cfg({ CATALOG_URL: "https://x.test/c", CATALOG_PUBLIC_KEY: TEST_KEY.publicKey }, false).extraKeys).toEqual([TEST_KEY.publicKey]);
     expect(cfg({ CATALOG_PUBLIC_KEY: TEST_KEY.publicKey }, true).extraKeys).toEqual([]);
   });
 
-  it("reads the real environment, including the FRAMECUT_ fallback", () => {
-    const saved = { url: process.env.FRAMEJAM_CATALOG_URL, no: process.env.FRAMEJAM_NO_UPDATE_CHECK };
+  it("reads the Framalade environment", () => {
+    const saved = { url: process.env.FRAMALADE_CATALOG_URL, no: process.env.FRAMALADE_NO_UPDATE_CHECK };
     try {
-      delete process.env.FRAMEJAM_NO_UPDATE_CHECK;
-      process.env.FRAMEJAM_CATALOG_URL = "off";
+      delete process.env.FRAMALADE_NO_UPDATE_CHECK;
+      process.env.FRAMALADE_CATALOG_URL = "off";
       expect(catalogConfig().enabled).toBe(false);
-      delete process.env.FRAMEJAM_CATALOG_URL;
-      process.env.FRAMEJAM_NO_UPDATE_CHECK = "1";
+      delete process.env.FRAMALADE_CATALOG_URL;
+      process.env.FRAMALADE_NO_UPDATE_CHECK = "1";
       expect(catalogConfig().enabled).toBe(false);
     } finally {
-      for (const [key, value] of [["FRAMEJAM_CATALOG_URL", saved.url], ["FRAMEJAM_NO_UPDATE_CHECK", saved.no]] as const) {
+      for (const [key, value] of [["FRAMALADE_CATALOG_URL", saved.url], ["FRAMALADE_NO_UPDATE_CHECK", saved.no]] as const) {
         if (value === undefined) delete process.env[key];
         else process.env[key] = value;
       }
@@ -185,7 +186,7 @@ describe("refresh", () => {
     expect(s.server.requests.filter((r) => r === "index.json")).toHaveLength(1);
   });
 
-  it("works when two FrameJam processes refresh into the same folder at once", async () => {
+  it("works when two Framalade processes refresh into the same folder at once", async () => {
     const s = setup();
     const results = await Promise.all([s.client.refresh(), s.make().refresh()]);
     expect(results.every((r) => r.ok)).toBe(true);

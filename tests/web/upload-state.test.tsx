@@ -34,7 +34,7 @@ describe("a cloud version's upload state", () => {
   it("shows the progress while the files upload", () => {
     const el = show({ state: "uploading", bytes: 5 * 1024 * 1024, total: 20 * 1024 * 1024 });
     expect(el?.getAttribute("data-state")).toBe("uploading");
-    expect(el?.textContent).toContain("Uploading v2 to FrameJam Cloud");
+    expect(el?.textContent).toContain("Uploading v2 to Framalade Cloud");
     expect(el?.textContent).toContain("25%");
     expect(el?.querySelector('[role="progressbar"]')?.getAttribute("aria-valuenow")).toBe("25");
   });

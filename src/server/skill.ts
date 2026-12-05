@@ -5,8 +5,8 @@ import path from "node:path";
 import { packageRoot } from "./paths.ts";
 import { UPDATE_COMMAND } from "./update.ts";
 
-export const skillFile = path.join(packageRoot, "skills", "framejam", "SKILL.md");
-export const skillVersionsFile = path.join(packageRoot, "skills", "framejam", "versions.json");
+export const skillFile = path.join(packageRoot, "skills", "framalade", "SKILL.md");
+export const skillVersionsFile = path.join(packageRoot, "skills", "framalade", "versions.json");
 
 /** The number on the skill's "Skill version: N" line, or null when it has none (skills from before 0.3.0). */
 export function parseSkillVersion(text: string): number | null {
@@ -18,7 +18,7 @@ export function skillHash(text: string): string {
   return createHash("sha256").update(text).digest("hex").slice(0, 16);
 }
 
-/** The skill version this FrameJam ships. */
+/** The skill version this Framalade ships. */
 export function currentSkillVersion(): number | null {
   try {
     return parseSkillVersion(fs.readFileSync(skillFile, "utf8"));
@@ -29,12 +29,12 @@ export function currentSkillVersion(): number | null {
 
 /** Where `npx skills add -g` and the apps keep global skills. */
 export function defaultSkillDirs(home = os.homedir()): string[] {
-  return [".agents", ".claude", ".cursor", ".codex"].map((d) => path.join(home, d, "skills", "framejam"));
+  return [".agents", ".claude", ".cursor", ".codex"].map((d) => path.join(home, d, "skills", "framalade"));
 }
 
 export interface SkillStatus {
   current: number | null;
-  /** Installed copies of the FrameJam skill and their versions (null: older than versioning). */
+  /** Installed copies of the Framalade skill and their versions (null: older than versioning). */
   copies: { path: string; version: number | null }[];
   outdated: boolean;
   command: string;

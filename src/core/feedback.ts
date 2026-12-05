@@ -205,7 +205,7 @@ export async function guestCommentsPrompt(store: Store, baseUrl: string, review:
   }
   lines.push("");
   lines.push(
-    "Tell the user in chat who commented and what they said, one line each, as the guests' words. Ask what to do: apply all, apply some, or add their own notes in FrameJam first. Then wait for their answer.",
+    "Tell the user in chat who commented and what they said, one line each, as the guests' words. Ask what to do: apply all, apply some, or add their own notes in Framalade first. Then wait for their answer.",
   );
   return lines.join("\n");
 }

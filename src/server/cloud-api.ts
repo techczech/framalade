@@ -1,5 +1,5 @@
 /**
- * What cloud mode needs from FrameJam Cloud (H2.1): the `cloud.*` functions that keep a creator's projects, versions,
+ * What cloud mode needs from Framalade Cloud (H2.1): the `cloud.*` functions that keep a creator's projects, versions,
  * comments and rounds, plus the upload and link calls the same signed-in user already has. `CloudStore` is the only
  * caller; tests give it an in-memory one.
  */

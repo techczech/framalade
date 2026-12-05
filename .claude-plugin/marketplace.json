@@ -1,12 +1,15 @@
 {
-  "name": "framejam",
-  "description": "FrameJam: make and review videos with your coding agent",
-  "owner": { "name": "Moritz Kremb" },
+  "name": "framalade",
+  "description": "Framalade: make and review videos with your coding agent. Fork of FrameJam by Moritz Kremb.",
+  "owner": {
+    "name": "Dominik Lukeš"
+  },
   "plugins": [
     {
-      "name": "framejam",
+      "name": "framalade",
       "source": "./plugin",
-      "description": "Pick a style or a playbook, then review renders and storyboards with timestamped, pinned comments. Runs on your computer."
+      "description": "Pick a style or a playbook, then review renders and storyboards with timestamped, pinned comments. Runs on your computer. Fork of FrameJam by Moritz Kremb.",
+      "repository": "https://github.com/techczech/framalade"
     }
   ]
 }

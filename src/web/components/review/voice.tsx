@@ -54,7 +54,7 @@ function pickMime() {
 
 function micError(e: unknown) {
   const name = (e as DOMException | undefined)?.name;
-  if (name === "NotAllowedError" || name === "SecurityError") return "FrameJam can't use your microphone. Allow it in your browser's site settings, then try again.";
+  if (name === "NotAllowedError" || name === "SecurityError") return "Framalade can't use your microphone. Allow it in your browser's site settings, then try again.";
   if (name === "NotFoundError") return "No microphone found.";
   return "The microphone couldn't start.";
 }

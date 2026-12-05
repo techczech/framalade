@@ -5,11 +5,11 @@ import { FeedbackButton } from "@/components/feedback";
 import { pickHref, useActivePick } from "@/lib/use-active-pick";
 import { useTheme } from "@/lib/theme";
 
-export const DOCS_URL = "https://www.framejam.ai/docs";
+import { BRAND, DOCS_URL } from "../../core/brand";
 
 export function Wordmark() {
   return (
-    <Link to="/" className="fc-logo" aria-label="FrameJam projects">
+    <Link to="/" className="fc-logo" aria-label={`${BRAND.name} projects`}>
       <img className="on-dark" src="/brand/lockup.svg" alt="" />
       <img className="on-light" src="/brand/lockup-light.svg" alt="" />
     </Link>

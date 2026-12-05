@@ -131,9 +131,9 @@ export interface PlaybookCatalog {
 }
 
 /**
- * Everything FrameJam keeps: projects (reviews) with their versions, comments, frame images and feedback batches,
+ * Everything Framalade keeps: projects (reviews) with their versions, comments, frame images and feedback batches,
  * the agent's listening heartbeat, picks, app state, and the preset and playbook libraries. The HTTP routes and MCP
- * tools only talk to this. `JsonStore` (files in ~/.framejam) is the implementation today.
+ * tools only talk to this. `JsonStore` (files in ~/.framalade) is the implementation today.
  *
  * Media paths (videoPath, panels) are files on this computer; methods that return a file give a local path.
  */

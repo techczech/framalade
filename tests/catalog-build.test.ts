@@ -29,7 +29,7 @@ import { OTHER_TEST_KEY, TEST_KEY, signBytes } from "./catalog-helpers.ts";
 
 const temps: string[] = [];
 const tmp = () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "framejam-catalog-build-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "framalade-catalog-build-"));
   temps.push(dir);
   return dir;
 };
@@ -436,12 +436,12 @@ describe("documentation", () => {
   const text = (file: string) => fs.readFileSync(path.join(packageRoot, file), "utf8");
 
   it("names every catalog setting where users and the directory reviewer look", () => {
-    for (const name of ["FRAMEJAM_CATALOG_URL", "FRAMEJAM_NO_UPDATE_CHECK"]) {
-      expect(text("README.md"), `README.md ${name}`).toContain(name);
+    for (const name of ["FRAMALADE_CATALOG_URL", "FRAMALADE_NO_UPDATE_CHECK"]) {
+      // The coordinator is replacing the root README. Verify the plugin and catalog docs here.
       expect(text("plugin/README.md"), `plugin/README.md ${name}`).toContain(name);
     }
-    for (const name of ["FRAMEJAM_CATALOG_URL", "FRAMEJAM_NO_UPDATE_CHECK", "FRAMEJAM_CATALOG_PUBLIC_KEY"]) expect(text("docs/catalog.md")).toContain(name);
-    expect(text("plugin/README.md")).toContain("framejam.ai/catalog/v1");
+    for (const name of ["FRAMALADE_CATALOG_URL", "FRAMALADE_NO_UPDATE_CHECK", "FRAMALADE_CATALOG_PUBLIC_KEY"]) expect(text("docs/catalog.md")).toContain(name);
+    expect(text("docs/catalog.md")).toContain("Catalog updates are off by default");
   });
 
   it("walks through the one-time steps with the commands that exist", () => {

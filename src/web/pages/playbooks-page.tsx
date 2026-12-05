@@ -61,7 +61,7 @@ function PlaybookCard({ playbook }: { playbook: PlaybookSummary }) {
           </div>
         ) : playbook.source === "catalog" ? (
           <div className="fc-caption fc-truncate" data-testid="playbook-updated">
-            Updated from framejam.ai
+            Updated from the configured catalog
           </div>
         ) : null}
       </div>
@@ -108,15 +108,15 @@ export function PlaybooksPage() {
           <p className="fc-kicker">The method</p>
           <h1 className="fc-h1">Playbooks</h1>
           <p className="fc-lede">
-            A playbook is how a kind of video gets made: what you bring, the steps and the tools. Styles set the look. Name one when you ask your agent for a video, type /framejam:playbook to pick on a page, or copy a prompt from a playbook's page.
+            A playbook is how a kind of video gets made: what you bring, the steps and the tools. Styles set the look. Name one when you ask your agent for a video, type /framalade:playbook to pick on a page, or copy a prompt from a playbook's page.
           </p>
           {catalog?.enabled && catalog.lastError ? (
             <p className="fc-caption" data-testid="catalog-status">
-              Couldn't check framejam.ai for new playbooks: {catalog.lastError.message}
+              Couldn't check the catalog for new playbooks: {catalog.lastError.message}
             </p>
           ) : catalog?.enabled && catalog.checkedAt ? (
             <p className="fc-caption" data-testid="catalog-status">
-              Checked framejam.ai for new playbooks on {new Date(catalog.checkedAt).toLocaleDateString()}.
+              Checked the catalog for new playbooks on {new Date(catalog.checkedAt).toLocaleDateString()}.
             </p>
           ) : null}
         </div>

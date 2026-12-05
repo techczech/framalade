@@ -1,5 +1,5 @@
 /**
- * Sharing from the local app (H1.5). Projects stay in `~/.framejam`; sharing uploads one version's files to FrameJam
+ * Sharing from the local app (H1.5). Projects stay in `~/.framalade`; sharing uploads one version's files to Framalade
  * Cloud and puts it on the project's link, and pulling brings guests' comments and approvals back into the project.
  *
  * Everything the cloud knows about a project is derived from the project's id, so the only thing kept here is
@@ -31,7 +31,7 @@ import { extractFrame } from "./thumbs.ts";
 import { MAX_UPLOAD_BYTES, putFile, ShareError } from "./upload.ts";
 
 /** Where guests open a link. The page itself arrives with the share page batch. */
-export const SHARE_BASE_URL = "https://www.framejam.ai/v";
+export const SHARE_BASE_URL = "https://cloud.framalade.invalid/v";
 /** A guest's frame image is a small JPEG; refuse anything much bigger. */
 const MAX_FRAME_BYTES = 5 * 1024 * 1024;
 export const PULL_INTERVAL_MS = 30_000;
@@ -136,7 +136,7 @@ function session(root: string, opts: ShareOptions): Session | undefined {
 
 function requireSession(root: string, opts: ShareOptions): Session {
   const s = session(root, opts);
-  if (!s) throw new ShareError("You're not signed in to FrameJam Cloud. Run: framejam login");
+  if (!s) throw new ShareError("You're not signed in to Framalade Cloud. Run: framalade login");
   return s;
 }
 
@@ -430,9 +430,9 @@ export function startSharePuller(
     running = true;
     try {
       const { pulled, errors } = await pullAll(store, opts);
-      if (pulled) log(`framejam: ${pulled} new comment${pulled === 1 ? "" : "s"} from shared links`);
+      if (pulled) log(`framalade: ${pulled} new comment${pulled === 1 ? "" : "s"} from shared links`);
       const error = errors[0];
-      if (error && error !== lastError) log(`framejam: couldn't pull comments from shared links: ${error}`);
+      if (error && error !== lastError) log(`framalade: couldn't pull comments from shared links: ${error}`);
       lastError = error;
     } finally {
       running = false;
@@ -609,7 +609,7 @@ export function createShareHooks(store: Store, opts: ShareOptions = {}): ShareHo
   };
 }
 
-// --- Projects that live in FrameJam Cloud: the files are already there, so sharing is only the link -------------------
+// --- Projects that live in Framalade Cloud: the files are already there, so sharing is only the link -------------------
 
 /** The cloud store that holds a project, or undefined when it's a local one (or cloud mode is off). */
 export async function cloudOf(store: Store, reviewId: string): Promise<CloudStore | undefined> {

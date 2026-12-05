@@ -25,11 +25,11 @@ export function Offline() {
         <WifiOff className="fc-i" />
       </span>
       <div className="fc-h3">
-        FrameJam isn't <em>running</em>
+        Framalade isn't <em>running</em>
       </div>
       <p>Start it again in your terminal, and this page reconnects by itself.</p>
       <div style={{ marginTop: 8, width: "100%", maxWidth: 320 }}>
-        <CodeBlock code="npx -y framejam start" />
+        <CodeBlock code="npx -y framalade start" />
       </div>
     </div>
   );

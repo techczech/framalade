@@ -6,7 +6,7 @@ import { defineConfig } from "vite";
 const { version } = JSON.parse(fs.readFileSync(path.resolve(__dirname, "package.json"), "utf8")) as { version: string };
 
 /**
- * The creator review page (`app.framejam.ai/p/<id>`), built from the same review components as the local app. FrameJam
+ * The creator review page (`cloud.framalade.invalid/p/<id>`), built from the same review components as the local app. Framalade
  * Cloud hosts the output: `dist/creator/index.html` is served to signed-in creators for every `/p/<id>` (with the
  * Convex URL filled in) and `dist/creator/assets` at `/p/assets`. Not part of the npm package.
  *

@@ -57,11 +57,11 @@ export async function putFile(
         duplex: "half",
       } as RequestInit);
     } catch (err) {
-      failure = new ShareError(`Couldn't upload the file to FrameJam Cloud${reason(err)}.`);
+      failure = new ShareError(`Couldn't upload the file to Framalade Cloud${reason(err)}.`);
       continue;
     }
     if (res.ok) return bytes;
-    failure = new ShareError(`Uploading to FrameJam Cloud failed (${res.status}).`);
+    failure = new ShareError(`Uploading to Framalade Cloud failed (${res.status}).`);
     if (res.status < 500) break;
   }
   throw failure!;

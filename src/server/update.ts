@@ -1,7 +1,7 @@
 import { env, packageRoot } from "./paths.ts";
 import { VERSION, compareVersions } from "./version.ts";
 
-export const UPDATE_COMMAND = "npx -y framejam@latest install";
+export const UPDATE_COMMAND = "npx -y framalade@latest install";
 
 export interface UpdateInfo {
   current: string;
@@ -17,7 +17,7 @@ const FAIL_TTL_MS = 30 * 60 * 1000;
 /** Asks the npm registry for the newest published version. Null when offline or the answer isn't usable. */
 export async function fetchLatestFromNpm(): Promise<string | null> {
   try {
-    const res = await fetch("https://registry.npmjs.org/framejam/latest", {
+    const res = await fetch("https://registry.npmjs.org/framalade/latest", {
       signal: AbortSignal.timeout(3000),
       headers: { accept: "application/json" },
     });
@@ -31,7 +31,7 @@ export async function fetchLatestFromNpm(): Promise<string | null> {
 
 /**
  * Tells the UI whether a newer version is on npm. Cached in memory, so it asks the registry at most every few hours.
- * Off for source checkouts (they aren't the published package) and when FRAMEJAM_NO_UPDATE_CHECK is set.
+ * Off for source checkouts (they aren't the published package) and when FRAMALADE_NO_UPDATE_CHECK is set.
  */
 export function createUpdateChecker(fetchLatest?: () => Promise<string | null>) {
   const installed = /[\\/]node_modules[\\/]/.test(packageRoot);

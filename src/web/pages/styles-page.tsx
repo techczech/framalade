@@ -66,7 +66,7 @@ function StyleCard({ preset }: { preset: PresetSummary }) {
         <div className="tagline">{preset.tagline}</div>
         {preset.source === "catalog" && (
           <div className="fc-caption fc-truncate" data-testid="style-updated">
-            Updated from framejam.ai
+            Updated from the configured catalog
           </div>
         )}
       </div>
@@ -125,7 +125,7 @@ export function StylesPage() {
         <div>
           <p className="fc-kicker">The look</p>
           <h1 className="fc-h1">Styles</h1>
-          <p className="fc-lede">Looks for whatever your video is about. Name one when you ask your agent for a video, type /framejam:style to pick on a page, or copy a prompt from a style's page.</p>
+          <p className="fc-lede">Looks for whatever your video is about. Name one when you ask your agent for a video, type /framalade:style to pick on a page, or copy a prompt from a style's page.</p>
         </div>
         {error && !data ? (
           isOffline(error) ? <Offline /> : <p className="fc-caption">{String((error as Error).message)}</p>
@@ -190,7 +190,7 @@ export function StylesPage() {
             )}
             {data && (
               <div className="fc-styles-foot" data-testid="styles-foot">
-                <CommunityCard source="app-styles" />
+                <CommunityCard />
               </div>
             )}
             {data && (

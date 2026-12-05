@@ -12,7 +12,7 @@ import { samplePlaybook, writePlaybook } from "./helpers.ts";
 
 const temps: string[] = [];
 const tmp = () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "framejam-catalog-styles-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "framalade-catalog-styles-"));
   temps.push(dir);
   return dir;
 };

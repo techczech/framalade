@@ -2,7 +2,7 @@ import { useEffect, useState } from "react";
 
 export type Theme = "light" | "dark";
 
-const KEY = "framejam.theme";
+const KEY = "framalade.theme";
 
 /** The user's own choice, if they made one on this browser. */
 function stored(): Theme | null {

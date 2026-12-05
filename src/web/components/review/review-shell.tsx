@@ -15,12 +15,14 @@ import { copyText, relativeTime, thumbUrl, type Review, type ReviewComment, type
 import type { ReviewDataSource } from "@/lib/data-source";
 import { cn, MOD_KEY } from "@/lib/utils";
 
+import { BRAND } from "../../../core/brand";
+
 /** Below this width the comments sit under the video and the page scrolls; in full screen the sidebar slides over it. */
 export const OVERLAY_BELOW = 720;
 
 function readCollapsed() {
   try {
-    return localStorage.getItem("framejam:sidebar") === "collapsed";
+    return localStorage.getItem("framalade:sidebar") === "collapsed";
   } catch {
     return false;
   }
@@ -43,7 +45,7 @@ export function useSidebar(width: number, fullscreen = false) {
     if (fullscreen) return setFullscreenOpen(next);
     setCollapsed(!next);
     try {
-      localStorage.setItem("framejam:sidebar", next ? "open" : "collapsed");
+      localStorage.setItem("framalade:sidebar", next ? "open" : "collapsed");
     } catch {
       /* private mode */
     }
@@ -60,7 +62,7 @@ export function useSidebar(width: number, fullscreen = false) {
   return { overlay, stacked, open, setOpen, openForFullscreen: () => setFullscreenOpen(true) };
 }
 
-const SIDE_W_KEY = "framejam:side-w";
+const SIDE_W_KEY = "framalade:side-w";
 const SIDE_MIN = 280;
 /** The video keeps at least this much room when the sidebar is dragged wider. */
 const STAGE_MIN = 420;
@@ -196,7 +198,7 @@ type SaveFilePicker = (options: {
   types: { description: string; accept: Record<string, string[]> }[];
 }) => Promise<FileSystemFileHandle>;
 
-const PICKER_BLOCKED_KEY = "framejam:save-picker-blocked";
+const PICKER_BLOCKED_KEY = "framalade:save-picker-blocked";
 
 function pickerBlocked() {
   try {
@@ -339,7 +341,7 @@ export function ReviewHeader({
   return (
     <>
     <BackHeader to="/" title={review.title} sub={subline}>
-      <ShareStatus data={r.data} reviewId={review.id} latestVersion={latest.number} />
+      {BRAND.cloud && <ShareStatus data={r.data} reviewId={review.id} latestVersion={latest.number} />}
       {shortcuts.length > 0 && <ShortcutsButton shortcuts={shortcuts} />}
       <Menu label="Versions and more" trigger={trigger}>
         <MenuLabel>Version</MenuLabel>
@@ -370,7 +372,7 @@ export function ReviewHeader({
         )}
       </Menu>
     </BackHeader>
-    <UploadState version={version} />
+    {BRAND.cloud && <UploadState version={version} />}
     </>
   );
 }

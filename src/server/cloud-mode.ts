@@ -1,5 +1,6 @@
 import fs from "node:fs";
 import path from "node:path";
+import { BRAND } from "../core/brand.ts";
 import { readAuth } from "./auth.ts";
 import { type CloudApi, createCloudApi } from "./cloud-api.ts";
 import { CloudStore } from "./cloud-store.ts";
@@ -8,15 +9,16 @@ import { dataDir } from "./paths.ts";
 import type { FetchLike } from "./cloud.ts";
 import type { JsonStore } from "./json-store.ts";
 
-/** `framejam cloud on` leaves this file in the data dir; it holds whether new projects go to FrameJam Cloud. */
+/** `framalade cloud on` leaves this file in the data dir; it holds whether new projects go to Framalade Cloud. */
 export function cloudModeFile(root: string = dataDir()): string {
   return path.join(root, "cloud.json");
 }
 
 let cached: { file: string; mtimeMs: number; on: boolean } | undefined;
 
-/** Whether cloud mode is on. Read on every call (a stat when nothing changed), so `framejam cloud on` works without a restart. */
+/** Whether cloud mode is on. Read on every call (a stat when nothing changed), so `framalade cloud on` works without a restart. */
 export function cloudModeOn(root: string = dataDir()): boolean {
+  if (!BRAND.cloud) return false;
   const file = cloudModeFile(root);
   let mtimeMs: number;
   try {

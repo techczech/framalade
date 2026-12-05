@@ -63,11 +63,11 @@ describe("the creator's share chip", () => {
   });
 
   it("says Share link, then Approved, with who approved it in the menu", async () => {
-    await show({ shared: true, url: "https://www.framejam.ai/v/t", closed: false, allowDownload: true });
+    await show({ shared: true, url: "https://cloud.framalade.invalid/v/t", closed: false, allowDownload: true });
     expect(text()).toBe("Share link");
     act(() => root?.unmount());
     host?.remove();
-    await show({ shared: true, url: "https://www.framejam.ai/v/t", closed: false, approved: { version: 2, by: "Anna", at: Date.UTC(2026, 9, 30) } });
+    await show({ shared: true, url: "https://cloud.framalade.invalid/v/t", closed: false, approved: { version: 2, by: "Anna", at: Date.UTC(2026, 9, 30) } });
     expect(text()).toBe("Approved");
     expect(host!.querySelector(".approved")).not.toBeNull();
     await openMenu();
@@ -103,7 +103,7 @@ describe("the creator's share chip", () => {
   it("reopens an approved link for comments after asking", async () => {
     const confirm = vi.fn(() => true);
     vi.stubGlobal("confirm", confirm);
-    const s = await show({ shared: true, url: "https://www.framejam.ai/v/t", closed: false, versions: [1, 2], approved: { version: 2, by: "Anna", at: 1 } });
+    const s = await show({ shared: true, url: "https://cloud.framalade.invalid/v/t", closed: false, versions: [1, 2], approved: { version: 2, by: "Anna", at: 1 } });
     await openMenu();
     await pick("Reopen for comments");
     expect(confirm).toHaveBeenCalled();
@@ -112,14 +112,14 @@ describe("the creator's share chip", () => {
   });
 
   it("has no Reopen before anyone approves", async () => {
-    await show({ shared: true, url: "https://www.framejam.ai/v/t", closed: false });
+    await show({ shared: true, url: "https://cloud.framalade.invalid/v/t", closed: false });
     await openMenu();
     expect(document.body.textContent).not.toContain("Reopen for comments");
   });
 
   it("lists the expiry as options with the current one checked", async () => {
     const at = Date.UTC(2026, 10, 20);
-    const s = await show({ shared: true, url: "https://www.framejam.ai/v/t", closed: false, expiresAt: at }, true);
+    const s = await show({ shared: true, url: "https://cloud.framalade.invalid/v/t", closed: false, expiresAt: at }, true);
     await openMenu();
     const items = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')];
     const date = new Date(at).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
@@ -131,7 +131,7 @@ describe("the creator's share chip", () => {
   });
 
   it("offers the notes switch only where the link can take it, and flips it", async () => {
-    const info = { shared: true, url: "https://www.framejam.ai/v/t", closed: false, allowDownload: true, showNotes: false } as ShareInfo;
+    const info = { shared: true, url: "https://cloud.framalade.invalid/v/t", closed: false, allowDownload: true, showNotes: false } as ShareInfo;
     const s = await show(info, true);
     await openMenu();
     const item = [...document.querySelectorAll<HTMLElement>('[role="menuitem"]')].find((el) => el.textContent?.includes("Show version notes"));
@@ -145,7 +145,7 @@ describe("the creator's share chip", () => {
   });
 
   it("has no notes switch for a project that isn't in the cloud", async () => {
-    await show({ shared: true, url: "https://www.framejam.ai/v/t", closed: false, allowDownload: true } as ShareInfo);
+    await show({ shared: true, url: "https://cloud.framalade.invalid/v/t", closed: false, allowDownload: true } as ShareInfo);
     await openMenu();
     expect(document.body.textContent).toContain("Allow download");
     expect(document.body.textContent).not.toContain("Show version notes");

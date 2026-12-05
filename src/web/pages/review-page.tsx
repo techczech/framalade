@@ -10,6 +10,8 @@ import { VideoReview } from "@/components/review/video-review";
 import { isOffline, NotHere, Offline } from "@/components/states";
 import { localDataSource, type ReviewDataSource } from "@/lib/data-source";
 
+import { BRAND } from "../../core/brand";
+
 /** Loads the review, then shows the video or storyboard view for the version on screen. */
 export function ReviewPage({ data = localDataSource, role = "local" }: { data?: ReviewDataSource; role?: ReviewRole }) {
   const { id = "" } = useParams();
@@ -65,7 +67,7 @@ export function ReviewPage({ data = localDataSource, role = "local" }: { data?: 
       : undefined;
 
   // The version is in the project before its video is: show how far the upload is, and the poster once it exists.
-  if (!r.version.panels?.length && r.version.upload && !data.videoUrl(r.review.id, r.version.number)) {
+  if (BRAND.cloud && !r.version.panels?.length && r.version.upload && !data.videoUrl(r.review.id, r.version.number)) {
     return (
       <div className="fc-rshell" ref={rootRef}>
         <UploadWait r={r} poster={data.poster?.(r.review.id, r.version.number)} onCompare={onCompare} />

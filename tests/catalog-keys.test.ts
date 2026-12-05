@@ -9,9 +9,9 @@ describe("built-in key table", () => {
     }
   });
 
-  // `npm publish` runs this through `prepublishOnly` (FRAMEJAM_RELEASE_CHECK=1). A release with an empty or
+  // `npm publish` runs this through `prepublishOnly` (FRAMALADE_RELEASE_CHECK=1). A release with an empty or
   // incomplete table would reject every catalog, or leave no spare key. See docs/catalog.md, steps A and B.
-  it.skipIf(!process.env.FRAMEJAM_RELEASE_CHECK)("holds the active key and the spare key, for a release", () => {
+  it.skipIf(!process.env.FRAMALADE_RELEASE_CHECK)("holds the active key and the spare key, for a release", () => {
     expect(Object.keys(CATALOG_PUBLIC_KEYS)).toHaveLength(2);
     expect(Object.keys(CATALOG_PUBLIC_KEYS)).toContain(ACTIVE_KEY_ID);
   });

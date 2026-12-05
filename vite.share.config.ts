@@ -6,7 +6,7 @@ import { defineConfig } from "vite";
 const { version } = JSON.parse(fs.readFileSync(path.resolve(__dirname, "package.json"), "utf8")) as { version: string };
 
 /**
- * The share page (`www.framejam.ai/v/<token>`), built from the same review components as the local app. FrameJam
+ * The share page (`cloud.framalade.invalid/v/<token>`), built from the same review components as the local app. Framalade
  * Cloud hosts the output: `dist/share/index.html` is served for every `/v/<token>` (with the Convex URL filled in)
  * and `dist/share/assets` at `/v/assets`. Not part of the npm package.
  *

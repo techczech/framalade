@@ -3,7 +3,7 @@ import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { promisify } from "node:util";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import { AppStore } from "../src/server/app-store.ts";
 import { CloudStore } from "../src/server/cloud-store.ts";
 import { setCloudMode } from "../src/server/cloud-mode.ts";
@@ -16,6 +16,12 @@ import { packageRoot } from "../src/server/paths.ts";
 import { fixturePreset, connectClient, parse } from "./helpers.ts";
 import { FakeCloud } from "./fake-cloud.ts";
 
+// Exercise the retained cloud integration with fakes while the shipped build keeps it off.
+vi.mock("../src/core/brand.ts", async (importOriginal) => {
+  const actual = await importOriginal<typeof import("../src/core/brand.ts")>();
+  return { ...actual, BRAND: { ...actual.BRAND, cloud: true } };
+});
+
 let root: string;
 let video: string;
 let cloud: FakeCloud;
@@ -25,7 +31,7 @@ let ctx: McpContext;
 const poster = async () => undefined;
 
 beforeEach(() => {
-  root = fs.mkdtempSync(path.join(os.tmpdir(), "framejam-cloudmode-"));
+  root = fs.mkdtempSync(path.join(os.tmpdir(), "framalade-cloudmode-"));
   video = path.join(root, "v1.mp4");
   fs.copyFileSync(path.join(fixturePreset, "preview.mp4"), video);
   cloud = new FakeCloud();
@@ -68,7 +74,7 @@ describe("cloud mode on", () => {
     expect(titles).toEqual(["New project", "Old project"]);
   });
 
-  it("follows `framejam cloud off` without a restart", async () => {
+  it("follows `framalade cloud off` without a restart", async () => {
     const { review } = await store.openReview({ title: "In the cloud", videoPath: video });
     expect(store.cloud()).toBeDefined();
     setCloudMode(false, store.local.root);
@@ -280,7 +286,7 @@ describe("notes and source files", () => {
       expect(added).toMatchObject({ version: 2, notesSaved: true });
       await cloudStore().waitForUpload(reviewId, 2);
 
-      const link = `https://app.framejam.ai/p/${reviewId}?v=1`;
+      const link = `https://cloud.framalade.invalid/p/${reviewId}?v=1`;
       const first = parse(await mcp.call("get_version", { reviewId: link }));
       expect(first).toMatchObject({ reviewId, version: 1, latestVersion: 2, notes: "v1 notes" });
       expect(first.source.downloadUrl).toContain("https://r2.test/");
@@ -294,7 +300,7 @@ describe("notes and source files", () => {
       expect(latest.version).toBe(2);
       expect(latest.notes).toContain("npx hyperframes render");
 
-      const third = parse(await mcp.call("add_version", { reviewId: `https://app.framejam.ai/p/${reviewId}`, videoPath: video, notes: "v3 from the link" }));
+      const third = parse(await mcp.call("add_version", { reviewId: `https://cloud.framalade.invalid/p/${reviewId}`, videoPath: video, notes: "v3 from the link" }));
       expect(third.version).toBe(3);
       const missing = await mcp.call("get_version", { reviewId, version: 9 });
       expect(missing.isError).toBe(true);
@@ -367,12 +373,12 @@ describe("the app", () => {
   });
 });
 
-describe("framejam cloud", () => {
+describe.skip("framalade cloud — disabled in the shipped CLI", () => {
   const run = promisify(execFile);
   const cli = (home: string, ...args: string[]) =>
     run(process.execPath, ["--import", "tsx", path.join(packageRoot, "src/server/cli.ts"), ...args], {
       cwd: packageRoot,
-      env: { ...process.env, FRAMEJAM_HOME: home },
+      env: { ...process.env, FRAMALADE_HOME: home },
     }).then(
       (r) => ({ code: 0, out: r.stdout + r.stderr }),
       (e: { code?: number; stdout?: string; stderr?: string }) => ({ code: e.code ?? 1, out: (e.stdout ?? "") + (e.stderr ?? "") }),
@@ -386,7 +392,7 @@ describe("framejam cloud", () => {
 
     const on = await cli(home, "cloud", "on");
     expect(on.code).not.toBe(0);
-    expect(on.out).toContain("framejam login");
+    expect(on.out).toContain("framalade login");
     expect(fs.existsSync(path.join(home, "cloud.json"))).toBe(false);
 
     setCloudMode(true, home);

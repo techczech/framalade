@@ -48,7 +48,7 @@ const FILLER = /^(u+m+|u+h+|e+r+m+|h+m+|m+h*m+|a+h+)[,.!?…]*$/i;
 /** After the user scrolls the transcript, it stops following playback for this long. */
 const HOLD_SCROLL_MS = 4000;
 
-const VIEW_KEY = "framejam.transcript.view";
+const VIEW_KEY = "framalade.transcript.view";
 
 /** A wording change placed on the transcript: the words it covers, by index. */
 export interface PlacedEdit {
@@ -504,7 +504,7 @@ export function TranscriptionState({ transcription }: { transcription: NonNullab
         <>
           <p>Transcribe this video to see what's said and comment on words.</p>
           <p className="hint">
-            The first time, FrameJam downloads a speech model ({status.modelSize}) from Hugging Face. Your video stays on this computer.
+            The first time, Framalade downloads a speech model ({status.modelSize}) from Hugging Face. Your video stays on this computer.
           </p>
           <button type="button" className="fc-btn sm" onClick={start}>
             Transcribe
@@ -515,7 +515,7 @@ export function TranscriptionState({ transcription }: { transcription: NonNullab
     case "no-tool":
       body = (
         <>
-          <p>To see what's said, install {status.ffmpeg ? "whisper.cpp" : "ffmpeg and whisper.cpp"}. FrameJam then transcribes each version on this computer.</p>
+          <p>To see what's said, install {status.ffmpeg ? "whisper.cpp" : "ffmpeg and whisper.cpp"}. Framalade then transcribes each version on this computer.</p>
           {mac ? (
             <code>brew install {status.ffmpeg ? "" : "ffmpeg "}whisper-cpp</code>
           ) : (

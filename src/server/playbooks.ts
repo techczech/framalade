@@ -51,7 +51,7 @@ function readPlaybook(playbookDir: string, fallbackId: string): Playbook | undef
     if (errors.length) throw new Error(errors.join("; "));
     return playbook;
   } catch (err) {
-    console.error(`[framejam] Skipping playbook ${playbookDir}: ${(err as Error).message}`);
+    console.error(`[framalade] Skipping playbook ${playbookDir}: ${(err as Error).message}`);
     return undefined;
   }
 }
@@ -106,7 +106,7 @@ export class PlaybookLibrary implements PlaybookCatalog {
       const playbook = readPlaybook(dir, id);
       if (!playbook) continue;
       if (playbook.id !== id || playbook.version !== item.version) {
-        console.error(`[framejam] Skipping catalog playbook ${dir}: playbook.json doesn't match the catalog entry`);
+        console.error(`[framalade] Skipping catalog playbook ${dir}: playbook.json doesn't match the catalog entry`);
         continue;
       }
       out.set(id, { playbook, dir, builtin: true, source: "catalog" });

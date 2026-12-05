@@ -15,8 +15,8 @@ import type { JsonStore } from "./json-store.ts";
 
 /**
  * The store the app and the agent's MCP server use. Without cloud mode it is the local store, call for call. With
- * cloud mode on (`framejam cloud on`), new projects are made in FrameJam Cloud and every project is found where it
- * lives: a project that exists in `~/.framejam` stays local, any other id belongs to the cloud. Turning cloud mode
+ * cloud mode on (`framalade cloud on`), new projects are made in Framalade Cloud and every project is found where it
+ * lives: a project that exists in `~/.framalade` stays local, any other id belongs to the cloud. Turning cloud mode
  * off hides the cloud ones again (they stay in the cloud) and everything goes back to the local store.
  */
 export class AppStore implements Store {

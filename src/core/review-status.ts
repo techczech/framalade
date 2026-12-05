@@ -12,7 +12,7 @@ export type ReviewStatusKind = "with_agent" | "tell_agent" | "not_sent" | "new_v
 export interface ReviewStatus {
   kind: ReviewStatusKind;
   text: string;
-  /** `you`: lime, your move. `agent`: blue, the agent is on it or waiting on you. */
+  /** `you`: orange, your move. `agent`: blue, the agent is on it or waiting on you. */
   tone: "you" | "agent";
   /** The agent has the comments and is making the next version. */
   working?: boolean;

@@ -33,9 +33,9 @@ const WINDOWS_SCRIPT = `
 Add-Type -AssemblyName System.Windows.Forms
 $d = New-Object System.Windows.Forms.SaveFileDialog
 $d.Title = 'Save video'
-$d.FileName = $env:FRAMEJAM_SAVE_NAME
-$d.InitialDirectory = $env:FRAMEJAM_SAVE_DIR
-$d.Filter = 'Video|*' + [IO.Path]::GetExtension($env:FRAMEJAM_SAVE_NAME) + '|All files|*.*'
+$d.FileName = $env:FRAMALADE_SAVE_NAME
+$d.InitialDirectory = $env:FRAMALADE_SAVE_DIR
+$d.Filter = 'Video|*' + [IO.Path]::GetExtension($env:FRAMALADE_SAVE_NAME) + '|All files|*.*'
 $owner = New-Object System.Windows.Forms.Form -Property @{ TopMost = $true }
 if ($d.ShowDialog($owner) -eq 'OK') { [Console]::Out.Write($d.FileName) }
 `;
@@ -49,8 +49,8 @@ export const chooseSavePath: ChooseSavePath = async (defaultName, defaultDir) =>
   }
   if (process.platform === "win32") {
     const r = await run("powershell.exe", ["-NoProfile", "-STA", "-Command", WINDOWS_SCRIPT], {
-      FRAMEJAM_SAVE_NAME: defaultName,
-      FRAMEJAM_SAVE_DIR: defaultDir,
+      FRAMALADE_SAVE_NAME: defaultName,
+      FRAMALADE_SAVE_DIR: defaultDir,
     });
     if (r.code !== 0) return undefined;
     return r.stdout || null;

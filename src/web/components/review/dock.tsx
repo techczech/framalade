@@ -31,7 +31,7 @@ export const FINISH_PRIMARY: DockPrimary = {
 };
 
 const OUTDATED_HELP =
-  "Your agent is running FrameJam from before the last update, so this page can't tell whether it's listening. Restart the framejam MCP server in your agent (Cursor: Settings → MCP) to fix it.";
+  "Your agent is running Framalade from before the last update, so this page can't tell whether it's listening. Restart the framalade MCP server in your agent (Cursor: Settings → MCP) to fix it.";
 
 export function AgentLine({ listening, outdated, className }: { listening: boolean; outdated?: boolean; className?: string }) {
   if (outdated && !listening) {
@@ -47,8 +47,8 @@ export function AgentLine({ listening, outdated, className }: { listening: boole
       className={cn("fc-agent fc-grow", listening && "waiting", className)}
       title={
         listening
-          ? "Your agent is waiting in FrameJam. It gets your comments the moment you finish."
-          : "Your agent isn't waiting in FrameJam right now. After you finish, you'll get one line to paste into your chat."
+          ? "Your agent is waiting in Framalade. It gets your comments the moment you finish."
+          : "Your agent isn't waiting in Framalade right now. After you finish, you'll get one line to paste into your chat."
       }
     >
       <span className="dot" />
@@ -385,7 +385,7 @@ export function Handoff({ reviewId, delivered, listening, outdated, autoCopied, 
                     ? `Your agent wasn't listening, so this line is on your clipboard. Pasting it hands over your ${comments}:`
                     : `Your agent isn't listening right now. Paste this into your chat and it picks up your ${comments}:`}
               </div>
-              {outdated && <div className="d fc-t3" title={OUTDATED_HELP}>Restart the framejam MCP server so this page can see when your agent is listening.</div>}
+              {outdated && <div className="d fc-t3" title={OUTDATED_HELP}>Restart the framalade MCP server so this page can see when your agent is listening.</div>}
             </div>
             {editButton}
           </div>

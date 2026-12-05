@@ -38,7 +38,7 @@ function Closed({ message }: { message: string }) {
 }
 
 /**
- * `www.framejam.ai/v/<token>`: a shared video or storyboard where guests comment, draw, approve and send. It's the
+ * `cloud.framalade.invalid/v/<token>`: a shared video or storyboard where guests comment, draw, approve and send. It's the
  * creator's review screen with the guest's controls: Send instead of Finish review, Approve, voice and drawing.
  */
 export function SharePage({ link, data }: { link: string; data: CloudShareSource }) {
@@ -53,7 +53,7 @@ export function SharePage({ link, data }: { link: string; data: CloudShareSource
   const review = r.review as SharedReview | null;
 
   useEffect(() => {
-    if (review) document.title = `${review.title} · FrameJam`;
+    if (review) document.title = `${review.title} · Framalade`;
   }, [review]);
 
   /** Runs `action` once the guest has a name and email, asking for them first if needed. */
@@ -186,7 +186,7 @@ function GuestReview({ r, data, link, guest, width, resumeTime, asGuest, onChang
         if (pending) await addNow(pending.make, pending.after);
         const res = await data.submit(link);
         const held = unsaved ? ` ${plural(unsaved, "voice comment")} that wasn't saved stayed here: retry it or send it as text.` : "";
-        toast.success(`Sent ${plural(res.batch.commentIds.length, "comment")}`, { description: `Whoever shared this link gets them in FrameJam.${held}` });
+        toast.success(`Sent ${plural(res.batch.commentIds.length, "comment")}`, { description: `Whoever shared this link gets them in Framalade.${held}` });
         await r.load();
       } catch (e) {
         toast.error((e as Error).message);
@@ -258,7 +258,7 @@ function GuestReview({ r, data, link, guest, width, resumeTime, asGuest, onChang
     try {
       if (sendFirst && drafts.length) await data.submit(link);
       await data.approve(link, version.number);
-      toast.success(`You approved version ${version.number}`, { description: "Whoever shared this link sees it in FrameJam." });
+      toast.success(`You approved version ${version.number}`, { description: "Whoever shared this link sees it in Framalade." });
       await r.load();
     } catch (e) {
       toast.error((e as Error).message);
@@ -524,7 +524,7 @@ function GuestForm({ initial, reason, onCancel, onSave }: { initial: Guest | nul
   );
 }
 
-/** A voice draft whose recording didn't reach FrameJam: why, and the two ways on. */
+/** A voice draft whose recording didn't reach Framalade: why, and the two ways on. */
 function UnsavedVoiceNotice({ unsaved, canRetry, retrying, onRetry, onType }: { unsaved: { error: string }; canRetry: boolean; retrying: boolean; onRetry(): void; onType(): void }) {
   return (
     <div className="fc-voice-unsaved" role="alert" data-testid="voice-unsaved" onClick={(e) => e.stopPropagation()}>

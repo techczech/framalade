@@ -8,7 +8,7 @@ function size(bytes: number) {
 }
 
 /**
- * A cloud project's version whose files are still on their way to FrameJam Cloud. You can keep reviewing the copy on
+ * A cloud project's version whose files are still on their way to Framalade Cloud. You can keep reviewing the copy on
  * this computer; the version plays for anyone you share it with, or on another computer, once this is gone.
  */
 export function UploadState({ version }: { version: ReviewVersion }) {
@@ -22,7 +22,7 @@ export function UploadState({ version }: { version: ReviewVersion }) {
           <div className="line">
             <strong>v{version.number} didn't finish uploading</strong>
           </div>
-          <div className="note">{u.error ? `${u.error} ` : ""}FrameJam tries again when it restarts, or ask your agent to open it again. You can keep reviewing here meanwhile.</div>
+          <div className="note">{u.error ? `${u.error} ` : ""}Framalade tries again when it restarts, or ask your agent to open it again. You can keep reviewing here meanwhile.</div>
         </div>
       </div>
     );
@@ -33,7 +33,7 @@ export function UploadState({ version }: { version: ReviewVersion }) {
       <CloudUpload className="fc-i" />
       <div className="body">
         <div className="line">
-          <strong>Uploading v{version.number} to FrameJam Cloud</strong>
+          <strong>Uploading v{version.number} to Framalade Cloud</strong>
           <span className="count">
             {pct}%{u.total > 0 ? ` · ${size(u.bytes)} of ${size(u.total)}` : ""}
           </span>

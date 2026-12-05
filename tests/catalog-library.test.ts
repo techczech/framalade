@@ -11,7 +11,7 @@ import { samplePlaybook, writePlaybook } from "./helpers.ts";
 
 const temps: string[] = [];
 const tmp = () => {
-  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "framejam-catalog-library-"));
+  const dir = fs.mkdtempSync(path.join(os.tmpdir(), "framalade-catalog-library-"));
   temps.push(dir);
   return dir;
 };
@@ -212,7 +212,7 @@ describe("the store's off switches", () => {
   }
 
   function stub(env: Record<string, string>) {
-    for (const name of ["CATALOG_URL", "CATALOG_PUBLIC_KEY", "NO_UPDATE_CHECK"]) vi.stubEnv(`FRAMEJAM_${name}`, env[name] ?? "");
+    for (const name of ["CATALOG_URL", "CATALOG_PUBLIC_KEY", "NO_UPDATE_CHECK"]) vi.stubEnv(`FRAMALADE_${name}`, env[name] ?? "");
   }
 
   const ids = (root: string) => new JsonStore(root).playbooks.all().map((p) => p.playbook.id);
@@ -223,13 +223,13 @@ describe("the store's off switches", () => {
     expect(ids(root)).toContain("catalog-only-test");
   });
 
-  it("shows nothing downloaded when FRAMEJAM_CATALOG_URL is off", async () => {
+  it("shows nothing downloaded when FRAMALADE_CATALOG_URL is off", async () => {
     const root = await downloaded();
     stub({ CATALOG_URL: "OFF", CATALOG_PUBLIC_KEY: TEST_KEY.publicKey });
     expect(ids(root)).not.toContain("catalog-only-test");
   });
 
-  it("shows nothing downloaded when FRAMEJAM_NO_UPDATE_CHECK is set, even with a URL", async () => {
+  it("shows nothing downloaded when FRAMALADE_NO_UPDATE_CHECK is set, even with a URL", async () => {
     const root = await downloaded();
     stub({ CATALOG_URL: FAKE_URL, CATALOG_PUBLIC_KEY: TEST_KEY.publicKey, NO_UPDATE_CHECK: "1" });
     expect(ids(root)).not.toContain("catalog-only-test");

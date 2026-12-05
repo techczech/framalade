@@ -134,7 +134,7 @@ describe("review screens with a data source", () => {
     expect(fetch).not.toHaveBeenCalled();
   });
 
-  it("say a missing project may be in another account on FrameJam Cloud, and on another computer locally", async () => {
+  it("say a missing project may be in another account on Framalade Cloud, and on another computer locally", async () => {
     const missing = () => ({ ...fakeSource(videoReview()).source, review: async () => Promise.reject(new Error("Project not found")) });
     await renderReview("rev_gone", missing(), "owner");
     expect(host.textContent).toContain("It may have been deleted, or it's in another account.");

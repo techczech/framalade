@@ -18,7 +18,7 @@ const put = (rel: string, content: string | Buffer = rel) => {
 };
 
 beforeEach(() => {
-  tmp = fs.mkdtempSync(path.join(os.tmpdir(), "framejam-zip-"));
+  tmp = fs.mkdtempSync(path.join(os.tmpdir(), "framalade-zip-"));
   project = path.join(tmp, "teaser");
   fs.mkdirSync(project);
 });
@@ -168,7 +168,7 @@ describe("checkZip", () => {
     expect(checkZip(file)).toEqual({ files: 2, bytes: fs.statSync(file).size });
   });
 
-  it("accepts the zip FrameJam itself makes", async () => {
+  it("accepts the zip Framalade itself makes", async () => {
     put("a.ts", "x");
     const file = path.join(tmp, "own.zip");
     await zipFolder(project, file);

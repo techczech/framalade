@@ -1,14 +1,14 @@
 {
-  "name": "framejam",
-  "displayName": "FrameJam",
-  "version": "0.6.0",
-  "description": "Make videos with your agent: pick a style or a playbook, then comment on the render at a time or a spot in the frame and get the next version. Works with any video tool. Runs on your computer.",
+  "name": "framalade",
+  "displayName": "Framalade",
+  "version": "0.1.0",
+  "description": "Make videos with your agent: pick a style or a playbook, then comment on the render at a time or a spot in the frame and get the next version. Works with any video tool. Runs on your computer. Fork of FrameJam by Moritz Kremb.",
   "author": {
-    "name": "Moritz Kremb",
-    "url": "https://www.framejam.ai"
+    "name": "Dominik Lukeš",
+    "url": "https://github.com/techczech/framalade"
   },
-  "homepage": "https://www.framejam.ai",
-  "repository": "https://github.com/moritzkremb/framejam",
+  "homepage": "https://github.com/techczech/framalade",
+  "repository": "https://github.com/techczech/framalade",
   "license": "MIT",
   "keywords": [
     "video",
@@ -19,11 +19,11 @@
     "remotion"
   ],
   "mcpServers": {
-    "framejam": {
+    "framalade": {
       "command": "npx",
       "args": [
         "-y",
-        "framejam@0.6.0",
+        "framalade@0.1.0",
         "--stdio"
       ]
     }

@@ -1,7 +1,7 @@
 /**
  * Builds, signs and checks the catalog of playbooks and styles. See docs/catalog.md for when to run which.
  *
- *   npm run catalog                       build and sign with the Keychain key, write ../framejam-site/public/catalog/v1
+ *   npm run catalog                       build and sign with the Keychain key, write ../framalade-site/public/catalog/v1
  *   npm run catalog -- --check            exit 1 when the published catalog doesn't match playbooks/ and presets/ (no key needed)
  *   npm run catalog -- --verify-remote    fetch the live catalog and verify it
  *   npm run catalog -- --test-key --out DIR   sign with a throwaway key into DIR, to try a catalog locally
@@ -29,8 +29,6 @@ import {
   type Signer,
 } from "./lib/catalog-build.ts";
 
-const DEFAULT_REMOTE = "https://www.framejam.ai/catalog/v1";
-
 const args = process.argv.slice(2);
 const flag = (name: string) => args.includes(name);
 const option = (name: string) => {
@@ -45,7 +43,7 @@ const fail = (message: string): never => {
   process.exit(1);
 };
 
-const siteDir = path.resolve(process.env.FRAMEJAM_SITE_DIR ?? path.join(packageRoot, "../framejam-site"));
+const siteDir = path.resolve(process.env.FRAMALADE_SITE_DIR ?? path.join(packageRoot, "../framalade-site"));
 const testKey = flag("--test-key");
 const outDir = path.resolve(option("--out") ?? path.join(siteDir, "public/catalog/v1"));
 /** Per kind: where its items live in this repo, and where the website keeps a copy of each manifest. */
@@ -64,7 +62,8 @@ const counts = (index: CatalogIndex) =>
 
 async function verifyRemote() {
   const url = option("--verify-remote");
-  const base = url && !url.startsWith("--") ? url : DEFAULT_REMOTE;
+  const base = url && !url.startsWith("--") ? url : process.env.FRAMALADE_CATALOG_URL;
+  if (!base || base.toLowerCase() === "off") return fail("Pass a catalog URL to --verify-remote or set FRAMALADE_CATALOG_URL.");
   const { index, files, bytes } = await verifyCatalog(httpSource(base), extraKeys);
   console.log(`${base} verifies: ${counts(index)}, ${files} files, ${(bytes / 1e6).toFixed(1)} MB, key ${index.keyId}, generated ${index.generatedAt}.`);
 }
@@ -109,7 +108,7 @@ async function publish() {
     const ephemeral = ephemeralSigner();
     extraKeys.push(ephemeral.publicKey);
     signer = ephemeral;
-    console.log(`Throwaway key ${ephemeral.keyId}. Use it with FRAMEJAM_CATALOG_PUBLIC_KEY=${ephemeral.publicKey}`);
+    console.log(`Throwaway key ${ephemeral.keyId}. Use it with FRAMALADE_CATALOG_PUBLIC_KEY=${ephemeral.publicKey}`);
   } else {
     if (!ACTIVE_KEY_ID || !CATALOG_PUBLIC_KEYS[ACTIVE_KEY_ID]) {
       fail("No signing key is set up yet. Run npm run catalog:keygen and add the public keys (docs/catalog.md, steps A and B).");
@@ -144,7 +143,7 @@ async function publish() {
   console.log(`Wrote ${outDir}`);
   console.log(`${counts(built.index)}, ${files} files (${(bytes / 1e6).toFixed(1)} MB), ${blobsWritten} new blobs, signed with ${signer.keyId}, verified.`);
   if (synced.length) console.log(`Updated the website's copies of: ${synced.join(", ")}`);
-  if (!testKey) console.log("Next: in framejam-site run tsc, lint and build, then commit public/catalog, public/playbooks and public/presets and push (docs/catalog.md, step C).");
+  if (!testKey) console.log("Next: in framalade-site run tsc, lint and build, then commit public/catalog, public/playbooks and public/presets and push (docs/catalog.md, step C).");
 }
 
 try {

@@ -2,7 +2,7 @@ import type { ElementInfo } from "@/lib/api";
 
 /**
  * The page's side of the live preview (H4.3). The composition runs in a sandboxed iframe on another origin, so the
- * page can't touch its DOM the way the local player did. A small script FrameJam Cloud adds to the composition answers
+ * page can't touch its DOM the way the local player did. A small script Framalade Cloud adds to the composition answers
  * over `postMessage`: it reports the playhead, takes play, pause, seek and rate, and resolves the element under a
  * point. Messages from the frame have origin "null", so they are trusted only when they come from this iframe.
  */
@@ -23,7 +23,7 @@ export interface LivePreview {
 }
 
 interface FrameMessage {
-  framejam: "preview";
+  framalade: "preview";
   type: "ready" | "state" | "resolved" | "error";
   mode?: "hyperframes" | "gsap";
   width?: number;
@@ -48,12 +48,12 @@ export function connectLivePreview(iframe: HTMLIFrameElement, opts: { timeoutMs?
     let seq = 0;
     const pending = new Map<string, (el: ElementInfo | undefined) => void>();
 
-    const send = (msg: Record<string, unknown>) => iframe.contentWindow?.postMessage({ framejam: "preview-cmd", ...msg }, "*");
+    const send = (msg: Record<string, unknown>) => iframe.contentWindow?.postMessage({ framalade: "preview-cmd", ...msg }, "*");
 
     const onMessage = (e: MessageEvent) => {
       if (e.source !== iframe.contentWindow) return;
       const m = e.data as FrameMessage | null;
-      if (!m || m.framejam !== "preview") return;
+      if (!m || m.framalade !== "preview") return;
       if (m.type === "state") {
         state = { time: Number(m.time) || 0, playing: Boolean(m.playing), at: performance.now() };
       } else if (m.type === "resolved" && m.id) {

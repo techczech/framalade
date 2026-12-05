@@ -43,7 +43,7 @@ describe("the Notes tab", () => {
     const el = await show(
       version({
         note: "Faster cuts",
-        notes: "## What changed\n- cut the intro by **2s**\n- answers [the logo comment](https://app.framejam.ai/p/k1?v=1)\n\nRender with:\n```\nnpx hyperframes render\n```\n\n1. unzip\n2. run `npm i`",
+        notes: "## What changed\n- cut the intro by **2s**\n- answers [the logo comment](https://cloud.framalade.invalid/p/k1?v=1)\n\nRender with:\n```\nnpx hyperframes render\n```\n\n1. unzip\n2. run `npm i`",
       }),
     );
     expect(el.querySelector(".fc-notes-h")?.textContent).toBe("Version 2");
@@ -54,7 +54,7 @@ describe("the Notes tab", () => {
     expect(el.querySelector("strong")?.textContent).toBe("2s");
     expect(el.querySelector("pre code")?.textContent).toBe("npx hyperframes render");
     const link = el.querySelector<HTMLAnchorElement>("li a")!;
-    expect(link.getAttribute("href")).toBe("https://app.framejam.ai/p/k1?v=1");
+    expect(link.getAttribute("href")).toBe("https://cloud.framalade.invalid/p/k1?v=1");
     expect(link.rel).toContain("noopener");
   });
 

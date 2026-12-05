@@ -6,7 +6,7 @@ import { PREVIEW_BASE_URL } from "../src/server/paths.ts";
 import { PresetLibrary } from "../src/server/presets.ts";
 
 describe("preset previews", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "framejam-presets-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "framalade-presets-"));
   const style = (id: string) => JSON.stringify({ id, name: id, tagline: "", description: "", mood: [], pacing: "medium", format: "16:9" });
   const add = (dir: string, id: string, preview: boolean) => {
     fs.mkdirSync(path.join(dir, id), { recursive: true });

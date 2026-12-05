@@ -22,11 +22,11 @@ let saved: NodeJS.ProcessEnv;
 
 beforeEach(() => {
   saved = { ...process.env };
-  root = fs.mkdtempSync(path.join(os.tmpdir(), "framejam-transcribe-"));
+  root = fs.mkdtempSync(path.join(os.tmpdir(), "framalade-transcribe-"));
   // No real models or tools from this computer.
   process.env.HOME = path.join(root, "home");
-  process.env.FRAMEJAM_HOME = path.join(root, "data");
-  delete process.env.FRAMEJAM_WHISPER_MODEL;
+  process.env.FRAMALADE_HOME = path.join(root, "data");
+  delete process.env.FRAMALADE_WHISPER_MODEL;
   fs.mkdirSync(process.env.HOME, { recursive: true });
 });
 
@@ -36,7 +36,7 @@ afterEach(() => {
 });
 
 function fixture() {
-  const store = new JsonStore(process.env.FRAMEJAM_HOME!);
+  const store = new JsonStore(process.env.FRAMALADE_HOME!);
   const video = path.join(root, "v1.mp4");
   spawnSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "sine=duration=1", "-f", "lavfi", "-i", "color=size=64x64:duration=1", "-shortest", video]);
   const { review } = store.openReview({ title: "Talk", videoPath: video });
@@ -64,21 +64,21 @@ describe("findModel", () => {
 
 describe.skipIf(!hasFfmpeg)("local transcription", () => {
   it("asks for whisper.cpp when it isn't installed", async () => {
-    process.env.FRAMEJAM_WHISPER = path.join(root, "missing-whisper");
+    process.env.FRAMALADE_WHISPER = path.join(root, "missing-whisper");
     const { store, id } = fixture();
     expect(await createTranscriber(store).status(id, 1)).toEqual({ state: "no-tool", ffmpeg: true });
   });
 
   it("offers to download a model when there's none", async () => {
-    process.env.FRAMEJAM_WHISPER = fakeWhisper();
+    process.env.FRAMALADE_WHISPER = fakeWhisper();
     const { store, id } = fixture();
     expect((await createTranscriber(store).status(id, 1)).state).toBe("no-model");
   });
 
   it("transcribes the render and saves it as the version's transcript", async () => {
-    process.env.FRAMEJAM_WHISPER = fakeWhisper();
-    process.env.FRAMEJAM_WHISPER_MODEL = path.join(root, "ggml-small.bin");
-    fs.writeFileSync(process.env.FRAMEJAM_WHISPER_MODEL, "");
+    process.env.FRAMALADE_WHISPER = fakeWhisper();
+    process.env.FRAMALADE_WHISPER_MODEL = path.join(root, "ggml-small.bin");
+    fs.writeFileSync(process.env.FRAMALADE_WHISPER_MODEL, "");
     const { store, id } = fixture();
     const t = createTranscriber(store);
     expect((await t.status(id, 1)).state).toBe("ready");
@@ -90,9 +90,9 @@ describe.skipIf(!hasFfmpeg)("local transcription", () => {
   });
 
   it("keeps a transcript the agent attached while it ran", async () => {
-    process.env.FRAMEJAM_WHISPER = fakeWhisper();
-    process.env.FRAMEJAM_WHISPER_MODEL = path.join(root, "ggml-small.bin");
-    fs.writeFileSync(process.env.FRAMEJAM_WHISPER_MODEL, "");
+    process.env.FRAMALADE_WHISPER = fakeWhisper();
+    process.env.FRAMALADE_WHISPER_MODEL = path.join(root, "ggml-small.bin");
+    fs.writeFileSync(process.env.FRAMALADE_WHISPER_MODEL, "");
     const { store, id } = fixture();
     store.setTranscript(id, 1, { words: [{ text: "Agent", start: 0, end: 1 }], paragraphs: [0] }, "/agent/words.json");
     const t = createTranscriber(store);

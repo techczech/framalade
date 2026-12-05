@@ -23,7 +23,7 @@ function readStyle(presetDir: string, fallbackId: string): PresetStyle | undefin
     style.id ||= fallbackId;
     return style;
   } catch (err) {
-    console.error(`[framejam] Skipping style ${presetDir}: ${(err as Error).message}`);
+    console.error(`[framalade] Skipping style ${presetDir}: ${(err as Error).message}`);
     return undefined;
   }
 }
@@ -74,7 +74,7 @@ export class PresetLibrary implements PresetCatalog {
       const style = readStyle(dir, id);
       if (!style) continue;
       if (style.id !== id || style.version !== item.version) {
-        console.error(`[framejam] Skipping catalog style ${dir}: style.json doesn't match the catalog entry`);
+        console.error(`[framalade] Skipping catalog style ${dir}: style.json doesn't match the catalog entry`);
         continue;
       }
       out.set(id, { style, dir, builtin: true, source: "catalog" });

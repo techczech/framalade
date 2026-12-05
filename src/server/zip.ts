@@ -10,7 +10,7 @@ import { promisify } from "node:util";
 import zlib from "node:zlib";
 import { StoreError } from "../core/store.ts";
 
-/** The biggest source zip FrameJam Cloud keeps (the cloud enforces the same number). */
+/** The biggest source zip Framalade Cloud keeps (the cloud enforces the same number). */
 export const MAX_SOURCE_BYTES = 500 * 1024 * 1024;
 
 /** Folders left out wherever they are: dependencies, version control and caches. */
@@ -26,7 +26,7 @@ const SKIP_ANYWHERE = new Set([
   ".cache",
   ".parcel-cache",
   ".vercel",
-  ".framejam",
+  ".framalade",
   "__pycache__",
 ]);
 
@@ -328,6 +328,6 @@ export function checkZip(file: string, maxBytes = MAX_SOURCE_BYTES): { files: nu
     const parts = e.name.split("/");
     return parts.slice(0, -1).some((p) => p === "node_modules" || p === ".git") || SECRET.test(parts.at(-1) ?? "");
   });
-  if (bad) throw new StoreError(`${path.basename(file)} contains ${bad.name}. Leave out node_modules, .git and secret files (.env, keys), or pass the folder and FrameJam packs it for you.`);
+  if (bad) throw new StoreError(`${path.basename(file)} contains ${bad.name}. Leave out node_modules, .git and secret files (.env, keys), or pass the folder and Framalade packs it for you.`);
   return { files: entries.length, bytes };
 }

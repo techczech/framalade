@@ -1,9 +1,9 @@
 /**
- * Writes the Cursor rule `.cursor/rules/framejam.mdc` from `skills/framejam/SKILL.md`, so the two never drift.
+ * Writes the Cursor rule `.cursor/rules/framalade.mdc` from `skills/framalade/SKILL.md`, so the two never drift.
  * `npm run sync:rule`; tests/skill-rule.test.ts fails when the rule is out of date.
  *
  * With `--release` (run by `npm version`), it also records the skill's fingerprint for its "Skill version" in
- * `skills/framejam/versions.json`, and refuses if that version was already released with different text.
+ * `skills/framalade/versions.json`, and refuses if that version was already released with different text.
  */
 import fs from "node:fs";
 import path from "node:path";
@@ -12,7 +12,7 @@ import { packageRoot } from "../src/server/paths.ts";
 import { parseSkillVersion, skillFile, skillHash, skillVersionsFile } from "../src/server/skill.ts";
 
 export { skillFile };
-export const ruleFile = path.join(packageRoot, ".cursor", "rules", "framejam.mdc");
+export const ruleFile = path.join(packageRoot, ".cursor", "rules", "framalade.mdc");
 
 /** Same body as the skill; the frontmatter swaps `name` for the rule fields Cursor reads. */
 export function cursorRule(skill: string): string {

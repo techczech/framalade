@@ -1,12 +1,12 @@
 {
   "$schema": "https://agent-plugins.org/schemas/1.0.0/mcp.schema.json",
   "mcpServers": {
-    "framejam": {
+    "framalade": {
       "type": "stdio",
       "command": "npx",
       "args": [
         "-y",
-        "framejam@0.6.0",
+        "framalade@0.1.0",
         "--stdio"
       ]
     }

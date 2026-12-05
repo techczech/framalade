@@ -141,7 +141,7 @@ export function StyleDetailPage() {
 
   const { preset } = data;
   const vertical = preset.height > preset.width;
-  const agentPrompt = `Use the look of the FrameJam style "${preset.name}" (id: ${preset.id}) for my video: call get_preset("${preset.id}") and use its colours, textures, type and motion. Build my own subject in it; don't copy the example scene. My video: `;
+  const agentPrompt = `Use the look of the Framalade style "${preset.name}" (id: ${preset.id}) for my video: call get_preset("${preset.id}") and use its colours, textures, type and motion. Build my own subject in it; don't copy the example scene. My video: `;
   const guideLines = preset.guide
     .split("\n")
     .map((l) => l.replace(/^\s*[-*•]\s*/, "").trim())

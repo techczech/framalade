@@ -9,7 +9,7 @@ import { PlaybookLibrary } from "../src/server/playbooks.ts";
 import { samplePlaybook, writePlaybook } from "./helpers.ts";
 
 describe("playbook library", () => {
-  const root = fs.mkdtempSync(path.join(os.tmpdir(), "framejam-playbooks-"));
+  const root = fs.mkdtempSync(path.join(os.tmpdir(), "framalade-playbooks-"));
   const builtin = path.join(root, "builtin");
   const user = path.join(root, "user");
   writePlaybook(builtin, samplePlaybook("packaged"));

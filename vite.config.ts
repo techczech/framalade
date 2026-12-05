@@ -2,8 +2,9 @@ import fs from "node:fs";
 import path from "node:path";
 import react from "@vitejs/plugin-react";
 import { defineConfig } from "vite";
+import { DEFAULT_PORT, env } from "./src/server/paths.ts";
 
-const apiPort = Number(process.env.FRAMEJAM_PORT ?? process.env.FRAMECUT_PORT ?? 2400);
+const apiPort = Number(env("PORT") ?? DEFAULT_PORT);
 const { version } = JSON.parse(fs.readFileSync(path.resolve(__dirname, "package.json"), "utf8")) as { version: string };
 
 export default defineConfig({
@@ -14,7 +15,7 @@ export default defineConfig({
   },
   build: { outDir: "dist/web", emptyOutDir: true },
   server: {
-    port: 2401,
+    port: DEFAULT_PORT + 1,
     proxy: {
       "/api": `http://127.0.0.1:${apiPort}`,
       "/mcp": `http://127.0.0.1:${apiPort}`,

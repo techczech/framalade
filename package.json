@@ -43,6 +43,7 @@
     "!playbooks/whiteboard-reel",
     "skills",
     "plugin",
+    "scripts/cohere-transcribe.py",
     "README.md",
     "LICENSE"
   ],

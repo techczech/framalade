@@ -98,6 +98,8 @@ export interface StoryboardPanel {
   caption?: string;
 }
 
+export type TranscriptionEngine = "Cohere Transcribe 2" | "whisper.cpp";
+
 /** Local transcription of one version (see `src/server/transcribe.ts`). */
 export type TranscriptionStatus =
   | { state: "done"; local: boolean }
@@ -105,12 +107,20 @@ export type TranscriptionStatus =
   | { state: "unavailable" }
   | { state: "ready" }
   /** whisper.cpp (or ffmpeg) isn't installed. */
-  | { state: "no-tool"; ffmpeg: boolean }
-  /** whisper.cpp is there but no model: starting downloads one this size. */
-  | { state: "no-model"; modelSize: string }
-  /** `downloading` is the model download's progress (0–1) while it runs first. */
-  | { state: "queued" | "running"; progress?: number; downloading?: number }
+  | { state: "no-tool"; ffmpeg: boolean; reason?: string }
+  /** A Whisper download must be requested explicitly. */
+  | { state: "no-model"; engine: "whisper.cpp"; modelSize: string }
+  | { state: "queued" }
+  /** `downloading` is Whisper model download progress (0–1). */
+  | { state: "running"; engine?: TranscriptionEngine; progress?: number; downloading?: number; preparing?: boolean }
   | { state: "failed"; error?: string };
+
+/** Setup is shared across projects. It does not transcribe a specific render. */
+export type CohereSetupStatus =
+  | { state: "unavailable" }
+  | { state: "available"; modelSize?: string }
+  | { state: "running"; downloading?: number }
+  | { state: "failed"; error: string };
 
 export interface ReviewVersion {
   number: number;

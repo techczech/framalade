@@ -1,7 +1,7 @@
 import type { Transcript, TranscriptWord } from "../../core/transcript";
-import type { AgentInfo, CommentKind, ElementInfo, PlaybookSummary, PresetSummary, Review, ReviewComment, ReviewVersion, StoryboardPanel, TranscriptionStatus, VideoPick } from "../../core/types";
+import type { AgentInfo, CohereSetupStatus, CommentKind, ElementInfo, PlaybookSummary, PresetSummary, Review, ReviewComment, ReviewVersion, StoryboardPanel, TranscriptionStatus, VideoPick } from "../../core/types";
 
-export type { AgentInfo, CommentKind, ElementInfo, PlaybookSummary, PresetSummary, Review, ReviewComment, ReviewVersion, StoryboardPanel, Transcript, TranscriptionStatus, TranscriptWord, VideoPick };
+export type { AgentInfo, CohereSetupStatus, CommentKind, ElementInfo, PlaybookSummary, PresetSummary, Review, ReviewComment, ReviewVersion, StoryboardPanel, Transcript, TranscriptionStatus, TranscriptWord, VideoPick };
 
 /** From `/api/catalog`: whether playbooks update from framejam.ai, and how the last check went. */
 export interface CatalogStatus {
@@ -124,8 +124,16 @@ export const api = {
     request<{ path: string; chosen: boolean } | { cancelled: true }>(`/api/reviews/${id}/versions/${version}/download`, { method: "POST" }),
   transcript: (id: string, version: number) => request<Transcript>(`/api/reviews/${id}/versions/${version}/transcript`),
   transcription: (id: string, version: number) => request<TranscriptionStatus>(`/api/reviews/${id}/versions/${version}/transcription`),
-  transcribe: (id: string, version: number) =>
-    request<TranscriptionStatus>(`/api/reviews/${id}/versions/${version}/transcription`, { method: "POST", body: "{}" }),
+  transcribe: (id: string, version: number, downloadWhisper = false) =>
+    request<TranscriptionStatus>(`/api/reviews/${id}/versions/${version}/transcription`, {
+      method: "POST",
+      body: JSON.stringify(downloadWhisper ? { downloadModel: "whisper.cpp" } : {}),
+    }),
+  cohereSetup: (install = false) =>
+    request<CohereSetupStatus>("/api/transcription/cohere", install ? {
+      method: "POST",
+      body: JSON.stringify({ downloadModel: "cohere" }),
+    } : undefined),
   prompt: (id: string, version?: number) => request<string>(`/api/reviews/${id}/prompt${version ? `?version=${version}` : ""}`),
   presets: () => request<{ presets: PresetSummary[] }>("/api/presets"),
   preset: (id: string) =>

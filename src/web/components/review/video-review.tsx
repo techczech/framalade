@@ -19,7 +19,7 @@ import {
   type Shortcut,
   type SidebarTab,
 } from "@/components/review/review-shell";
-import { TranscriptionState, TranscriptPanel, useTranscript, useTranscription } from "@/components/review/transcript";
+import { CohereSetup, TranscriptionState, TranscriptPanel, useTranscript, useTranscription } from "@/components/review/transcript";
 import type { ReviewState } from "@/components/review/use-review";
 import { hasHandoff, VersionNotes } from "@/components/review/version-notes";
 import { canRecordVoice, useVoiceRecorder, VoiceButton, type VoiceLook } from "@/components/review/voice";
@@ -619,7 +619,8 @@ export function VideoReview({
           rules={guest?.rules}
           before={guest?.before}
           transcript={
-            transcript ? (
+            (transcript || transcription || version?.transcript || (version && data.cohereSetup)) && <>
+            {transcript ? (
               <TranscriptPanel
                 transcript={transcript}
                 time={time}
@@ -639,7 +640,9 @@ export function VideoReview({
               />
             ) : (
               transcription ? <TranscriptionState transcription={transcription} /> : version?.transcript && <div className="fc-transcript" />
-            )
+            )}
+            {data.cohereSetup && <CohereSetup load={data.cohereSetup} onReady={transcription?.recheck} />}
+            </>
           }
           notes={hasHandoff(version) ? <VersionNotes data={guest ? undefined : data} reviewId={review.id} version={version} /> : undefined}
           tab={sideTab}

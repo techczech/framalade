@@ -17,12 +17,11 @@ import { createTranscriber } from "./transcribe.ts";
 import { createUpdateChecker } from "./update.ts";
 import { VERSION } from "./version.ts";
 
-export function createApp(ctx: McpContext) {
+export function createApp(ctx: McpContext, transcriber = createTranscriber(ctx.store)) {
   const { store } = ctx;
   const { presets, playbooks } = store;
   const app = new Hono();
   const checkUpdate = createUpdateChecker(ctx.fetchLatestVersion);
-  const transcriber = createTranscriber(store);
 
   // Without these headers browsers keep stale playbook data and posters after the files change on disk.
   app.use("/api/*", async (c, next) => {
@@ -278,11 +277,24 @@ export function createApp(ctx: McpContext) {
 
   app.get("/api/reviews/:id/versions/:n/transcription", async (c) => c.json(await transcriber.status(c.req.param("id"), Number(c.req.param("n")))));
 
-  /** Transcribes the render on this computer (downloading the speech model first if there's none). */
+  /** Transcribes with installed models, or downloads Whisper after an explicit request. */
   app.post("/api/reviews/:id/versions/:n/transcription", async (c) => {
     // A JSON content type can't be sent cross-site without a preflight, so other sites can't start a download.
     if (!c.req.header("content-type")?.includes("application/json")) return c.json({ error: "Expected JSON" }, 415);
-    return c.json(await transcriber.start(c.req.param("id"), Number(c.req.param("n"))));
+    const body: unknown = await c.req.json().catch(() => null);
+    if (!body || typeof body !== "object" || Array.isArray(body)) return c.json({ error: "Expected a JSON object" }, 400);
+    const downloadWhisper = "downloadModel" in body && body.downloadModel === "whisper.cpp";
+    return c.json(await transcriber.start(c.req.param("id"), Number(c.req.param("n")), downloadWhisper));
+  });
+
+  app.get("/api/transcription/cohere", (c) => c.json(transcriber.cohereStatus()));
+  app.post("/api/transcription/cohere", async (c) => {
+    if (!c.req.header("content-type")?.includes("application/json")) return c.json({ error: "Expected JSON" }, 415);
+    const body: unknown = await c.req.json().catch(() => null);
+    if (!body || typeof body !== "object" || !("downloadModel" in body) || body.downloadModel !== "cohere") {
+      return c.json({ error: "Expected an explicit Cohere setup request" }, 400);
+    }
+    return c.json(transcriber.setupCohere());
   });
 
   /**

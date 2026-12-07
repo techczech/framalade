@@ -1,5 +1,5 @@
-import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
-import type { ReviewVersion, Transcript, TranscriptionStatus, TranscriptWord } from "@/lib/api";
+import { useCallback, useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import type { CohereSetupStatus, ReviewVersion, Transcript, TranscriptionStatus, TranscriptWord } from "@/lib/api";
 import type { ReviewDataSource } from "@/lib/data-source";
 import { cn } from "@/lib/utils";
 
@@ -154,29 +154,30 @@ export function useTranscription(data: ReviewDataSource, reviewId: string, versi
   const n = version && !version.transcript && !version.panels?.length && data.transcription ? version.number : undefined;
   const key = n === undefined ? null : `${reviewId}:${n}`;
   const [status, setStatus] = useState<{ key: string; status: TranscriptionStatus } | null>(null);
-  // Bumped by the buttons: `start` asks the server to transcribe, otherwise it just looks again.
-  const [request, setRequest] = useState({ seq: 0, start: false });
+  const [request, setRequest] = useState<{ key: string | null; action?: "start" | "download" }>({ key: null });
+  const recheck = useCallback(() => setRequest({ key }), [key]);
 
   useEffect(() => {
     if (!key || n === undefined) return;
     let cancelled = false;
     let timer: number | undefined;
-    const poll = async (start: boolean) => {
+    const poll = async (action?: "start" | "download") => {
       try {
-        let s = start ? await data.transcribe!(reviewId, n) : await data.transcription!(reviewId, n);
-        // Transcribing is free and stays on this computer, so it starts by itself when everything is installed.
+        let s = action ? await data.transcribe!(reviewId, n, action === "download") : await data.transcription!(reviewId, n);
+        if (cancelled) return;
+        // Automatic requests transcribe with tools that are already installed.
         if (s.state === "ready" && !started.has(key)) {
           started.add(key);
           s = await data.transcribe!(reviewId, n);
         }
         if (cancelled) return;
         setStatus({ key, status: s });
-        if (s.state === "queued" || s.state === "running") timer = window.setTimeout(() => void poll(false), 1000);
+        if (s.state === "queued" || s.state === "running") timer = window.setTimeout(() => void poll(), 1000);
       } catch {
         /* the server went away; the review page shows that */
       }
     };
-    void poll(request.start);
+    void poll(request.key === key ? request.action : undefined);
     return () => {
       cancelled = true;
       window.clearTimeout(timer);
@@ -186,10 +187,8 @@ export function useTranscription(data: ReviewDataSource, reviewId: string, versi
   if (!key) return null;
   return {
     status: status?.key === key ? status.status : null,
-    /** Starts transcribing (downloading the model first if needed), or retries after a failure. */
-    start: () => setRequest((r) => ({ seq: r.seq + 1, start: true })),
-    /** Looks again, e.g. after installing whisper.cpp. */
-    recheck: () => setRequest((r) => ({ seq: r.seq + 1, start: false })),
+    start: (downloadWhisper = false) => setRequest({ key, action: downloadWhisper ? "download" : "start" }),
+    recheck,
   };
 }
 
@@ -233,12 +232,10 @@ export function TranscriptionState({ transcription }: { transcription: NonNullab
         <>
           <p>Transcribe this video to see what's said and comment on words.</p>
           <p className="hint">
-            First use may download the {status.engine} model ({status.modelSize}) from Hugging Face.
-            {status.engine === "Cohere Transcribe 2" && " Setup may also download Python dependencies."}
-            {" Your video and audio stay on this computer."}
+            Download the {status.engine} model ({status.modelSize}) from Hugging Face. Your video and audio stay on this computer.
           </p>
-          <button type="button" className="fc-btn sm" onClick={start}>
-            Transcribe
+          <button type="button" className="fc-btn sm" onClick={() => start(true)}>
+            Download Whisper and transcribe
           </button>
         </>
       );
@@ -246,7 +243,7 @@ export function TranscriptionState({ transcription }: { transcription: NonNullab
     case "no-tool":
       body = (
         <>
-          <p>To see what's said, install {status.ffmpeg ? "whisper.cpp" : "ffmpeg and whisper.cpp"}. FrameJam then transcribes each version on this computer.</p>
+          <p>{status.reason ?? <>To see what's said, install {status.ffmpeg ? "whisper.cpp" : "ffmpeg and whisper.cpp"}. FrameJam then transcribes each version on this computer.</>}</p>
           {mac ? (
             <code>brew install {status.ffmpeg ? "" : "ffmpeg "}whisper-cpp</code>
           ) : (
@@ -265,7 +262,7 @@ export function TranscriptionState({ transcription }: { transcription: NonNullab
       body = (
         <>
           <p>Couldn't transcribe this version{status.error ? `: ${status.error}` : "."}</p>
-          <button type="button" className="fc-btn sm" onClick={start}>
+          <button type="button" className="fc-btn sm" onClick={() => start()}>
             Try again
           </button>
         </>
@@ -275,4 +272,70 @@ export function TranscriptionState({ transcription }: { transcription: NonNullab
       body = null;
   }
   return <div className="fc-transcript fc-transcribe">{body}</div>;
+}
+
+/** Optional, app-wide setup stays available after a Whisper transcript is saved. */
+export function CohereSetup({ load, onReady }: {
+  load: NonNullable<ReviewDataSource["cohereSetup"]>;
+  onReady?: () => void;
+}) {
+  const [status, setStatus] = useState<CohereSetupStatus>();
+  const [request, setRequest] = useState(0);
+  const handled = useRef(0);
+  const wasRunning = useRef(false);
+  useEffect(() => {
+    let cancelled = false;
+    let timer: number | undefined;
+    const poll = async (install = false) => {
+      try {
+        const next = await load(install);
+        if (cancelled) return;
+        setStatus(next);
+        if (next.state === "running") {
+          wasRunning.current = true;
+          timer = window.setTimeout(() => void poll(), 1000);
+        } else if (next.state === "unavailable" && wasRunning.current) {
+          wasRunning.current = false;
+          onReady?.();
+        }
+      } catch {
+        if (!cancelled) setStatus({ state: "failed", error: "Check that FrameJam is running and try again." });
+      }
+    };
+    const install = request > handled.current;
+    handled.current = request;
+    void poll(install);
+    return () => {
+      cancelled = true;
+      window.clearTimeout(timer);
+    };
+  }, [load, onReady, request]);
+
+  if (!status || status.state === "unavailable") return null;
+  return (
+    <div className="fc-transcript fc-transcribe">
+      {status.state === "running" ? (
+        <>
+          <p>{status.downloading === undefined ? "Preparing Cohere Transcribe 2…" : "Downloading the Cohere Transcribe 2 model…"}{pct(status.downloading)}</p>
+          {status.downloading !== undefined && (
+            <div className="fc-progress"><span style={{ width: `${status.downloading * 100}%` }} /></div>
+          )}
+        </>
+      ) : (
+        <>
+          {status.state === "failed" ? (
+            <p>Couldn’t set up Cohere Transcribe 2. {status.error}</p>
+          ) : (
+            <p className="hint">
+              {status.modelSize ? `The Cohere model is ${status.modelSize}. ` : ""}
+              Setup may download Python dependencies.
+            </p>
+          )}
+          <button type="button" className="fc-btn ghost sm" onClick={() => setRequest((n) => n + 1)}>
+            {status.state === "failed" ? "Retry Cohere setup" : "Set up Cohere Transcribe 2"}
+          </button>
+        </>
+      )}
+    </div>
+  );
 }

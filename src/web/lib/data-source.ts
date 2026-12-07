@@ -1,4 +1,4 @@
-import { api, panelUrl, videoUrl, type Review, type ReviewComment, type ShareInfo, type Transcript, type TranscriptionStatus } from "@/lib/api";
+import { api, panelUrl, videoUrl, type CohereSetupStatus, type Review, type ReviewComment, type ShareInfo, type Transcript, type TranscriptionStatus } from "@/lib/api";
 
 export type NewComment = Partial<ReviewComment> & { text: string; time: number; thumbnailDataUrl?: string };
 
@@ -16,7 +16,8 @@ export interface ReviewDataSource {
   transcript(id: string, version: number): Promise<Transcript>;
   /** Transcribing on this computer, for versions without one. Optional: without it there's no local transcription. */
   transcription?(id: string, version: number): Promise<TranscriptionStatus>;
-  transcribe?(id: string, version: number): Promise<TranscriptionStatus>;
+  transcribe?(id: string, version: number, downloadWhisper?: boolean): Promise<TranscriptionStatus>;
+  cohereSetup?(install?: boolean): Promise<CohereSetupStatus>;
   /** The version's comments as text to paste into an agent chat. */
   prompt(id: string, version?: number): Promise<string>;
   /** Saves the video when the browser can't: `chosen` is false when it went to Downloads without asking. */
@@ -58,6 +59,7 @@ export const localDataSource: ReviewDataSource = {
   transcript: api.transcript,
   transcription: api.transcription,
   transcribe: api.transcribe,
+  cohereSetup: api.cohereSetup,
   prompt: api.prompt,
   downloadVideo: api.downloadVideo,
   sourceDownload: api.sourceDownload,

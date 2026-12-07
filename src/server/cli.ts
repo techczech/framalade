@@ -16,6 +16,7 @@ import { describeShare, findProject, shareVersion, startSharePuller } from "./sh
 import { DEFAULT_CLOUD_URL, cloudReviewUrl } from "./cloud.ts";
 import { DEFAULT_PORT, catalogDir, dataDir, env, setupInfo } from "./paths.ts";
 import { JsonStore } from "./json-store.ts";
+import { createTranscriber } from "./transcribe.ts";
 import { VERSION, compareVersions } from "./version.ts";
 
 const HELP = `framejam — review videos and storyboards from your coding agent, and pick style presets, over MCP
@@ -275,11 +276,26 @@ function startCloud() {
 
 function startHttp(): Promise<boolean> {
   return new Promise((resolve) => {
-    const server = serve({ fetch: createApp(ctx).fetch, port, hostname: host }, () => {
+    const transcriber = createTranscriber(store);
+    const server = serve({ fetch: createApp(ctx, transcriber).fetch, port, hostname: host }, () => {
+      process.once("SIGINT", interrupt);
+      process.once("SIGTERM", terminate);
       log(`framejam UI:  ${baseUrl}`);
       log(`framejam MCP: ${baseUrl}/mcp (streamable HTTP)`);
       log(`data dir:     ${store.root}`);
       resolve(true);
+    });
+    const stop = async (exitCode: number) => {
+      server.close();
+      await transcriber.shutdown();
+      process.exit(exitCode);
+    };
+    const interrupt = () => void stop(130);
+    const terminate = () => void stop(143);
+    server.once("close", () => {
+      process.removeListener("SIGINT", interrupt);
+      process.removeListener("SIGTERM", terminate);
+      void transcriber.shutdown();
     });
     server.on("error", (err: NodeJS.ErrnoException) => {
       if (err.code === "EADDRINUSE") resolve(false);

@@ -508,13 +508,15 @@ turn it off. How it's built and published: [docs/catalog.md](docs/catalog.md).
   [Cohere Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0) for Arabic, German, Greek, English,
   Spanish, French, Italian, Japanese, Korean, Dutch, Polish, Portuguese, Vietnamese and Chinese.
   [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (`brew install whisper-cpp`) handles other languages,
-  including Czech. It also takes over if Cohere is unavailable or fails. An installed multilingual Whisper model
-  detects the language before FrameJam chooses an engine. Without one, set `FRAMEJAM_TRANSCRIPT_LANGUAGE` if you
-  know the language. Otherwise Cohere tries auto-detection within its 14 languages.
+  including Czech. An installed Whisper model can transcribe automatically while Cohere is being set up.
+  When Cohere is installed, FrameJam uses it only for a supported language set in `FRAMEJAM_TRANSCRIPT_LANGUAGE`
+  (such as `en`), or confidently identified by a multilingual Whisper model. For longer audio, the language
+  checks at the beginning and near the end must agree. FrameJam uses Whisper for the other cases and if Cohere
+  returns an error. Restart FrameJam after setting the language.
 
-  If a model needs downloading, press **Transcribe** to start. Cohere's model is about 4 GB and first use with uv
-  can also download Python and its dependencies. Whisper's default model is 574 MB. Transcription keeps your
-  video and audio on your computer.
+  In the **Transcript** tab, **Set up Cohere Transcribe 2** installs the optional upgrade. The model is about 4 GB
+  and setup with uv may also download Python and its dependencies. If you need Whisper's 574 MB default model,
+  choose **Download Whisper and transcribe**. Transcription keeps your video and audio on your computer.
 - **Playback speed and full screen.** The speed button next to the time cycles 1×, 1.5×, 2× and 0.5×. Full screen
   shows the video with the comments sidebar, and moves the comment box into it.
 - **Download.** The download button next to **Finish review** (or *Download video* in the version menu) saves a copy of

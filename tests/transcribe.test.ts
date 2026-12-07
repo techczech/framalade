@@ -2,7 +2,8 @@ import { spawnSync } from "node:child_process";
 import fs from "node:fs";
 import os from "node:os";
 import path from "node:path";
-import { afterEach, beforeEach, describe, expect, it } from "vitest";
+import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
+import { createApp } from "../src/server/app.ts";
 import { JsonStore } from "../src/server/json-store.ts";
 import { createTranscriber, findModel } from "../src/server/transcribe.ts";
 
@@ -13,7 +14,11 @@ const FAKE_WHISPER = `#!/bin/sh
 while [ $# -gt 0 ]; do
   if [ "$1" = "-dl" ]; then
     [ -n "$TEST_WHISPER_LANGUAGE" ] || exit 1
-    echo "whisper_full_with_state: auto-detected language: $TEST_WHISPER_LANGUAGE (p = 0.99)" >&2
+    if [ "$TEST_WHISPER_LANGUAGE" = "malformed" ]; then
+      echo "auto-detected language: en" >&2
+    else
+      echo "whisper_full_with_state: auto-detected language: $TEST_WHISPER_LANGUAGE (p = TEST_PROBABILITY)" >&2
+    fi
     exit 0
   fi
   [ "$1" = "-of" ] && out="$2"
@@ -42,31 +47,44 @@ beforeEach(() => {
 });
 
 afterEach(() => {
+  vi.unstubAllGlobals();
   process.env = saved;
   fs.rmSync(root, { recursive: true, force: true });
 });
 
-function fixture() {
+function fixture(seconds = 1) {
   const store = new JsonStore(process.env.FRAMEJAM_HOME!);
   const video = path.join(root, "v1.mp4");
-  spawnSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", "sine=duration=1", "-f", "lavfi", "-i", "color=size=64x64:duration=1", "-shortest", video]);
+  spawnSync("ffmpeg", ["-v", "error", "-f", "lavfi", "-i", `sine=duration=${seconds}`, "-f", "lavfi", "-i", `color=size=64x64:duration=${seconds}`, "-shortest", video]);
   const { review } = store.openReview({ title: "Talk", videoPath: video });
   return { store, id: review.id };
 }
 
-const fakeWhisper = (language = "") => {
+const fakeWhisper = (language = "", probability = 0.99) => {
   const file = path.join(root, "whisper-cli");
-  fs.writeFileSync(file, FAKE_WHISPER.replaceAll("$TEST_WHISPER_LANGUAGE", language), { mode: 0o755 });
+  fs.writeFileSync(file, FAKE_WHISPER.replaceAll("$TEST_WHISPER_LANGUAGE", language).replaceAll("TEST_PROBABILITY", String(probability)), { mode: 0o755 });
   return file;
 };
 
-function configureWhisper(language?: string) {
-  process.env.FRAMEJAM_WHISPER = fakeWhisper(language);
+function configureWhisper(language?: string, probability?: number) {
+  process.env.FRAMEJAM_WHISPER = fakeWhisper(language, probability);
   process.env.FRAMEJAM_WHISPER_MODEL = path.join(root, "ggml-small.bin");
   fs.writeFileSync(process.env.FRAMEJAM_WHISPER_MODEL, "");
 }
 
+const cohereRepo = () => path.join(process.env.HF_HUB_CACHE!, "models--CohereLabs--cohere-transcribe-2.0");
+
+function cacheCohere() {
+  const snapshot = path.join(cohereRepo(), "snapshots", "48365bd792a8542f8a833ee468c261106a9dc80d");
+  fs.mkdirSync(path.join(snapshot, "alignment_tokenizer"), { recursive: true });
+  for (const file of ["model.safetensors", "config.json", "generation_config.json", "processor_config.json",
+    "tokenizer.json", "tokenizer_config.json", "alignment_tokenizer/tokenizer.json", "alignment_tokenizer/tokenizer_config.json"]) {
+    fs.writeFileSync(path.join(snapshot, file), "");
+  }
+}
+
 function configureCohere(fail = false) {
+  cacheCohere();
   const file = path.join(root, "cohere-python");
   fs.writeFileSync(file, `#!/bin/sh
 touch "$0.ran"
@@ -86,6 +104,12 @@ printf '[{"text":"Cohere-%s","start":0.12,"end":0.45}]' "$lang" > "$out"
 const until = async (check: () => Promise<boolean>) => {
   for (let i = 0; i < 100 && !(await check()); i++) await new Promise((r) => setTimeout(r, 50));
 };
+
+async function expectWord(t: ReturnType<typeof createTranscriber>, store: JsonStore, id: string, word: string) {
+  await until(async () => (await t.status(id, 1)).state === "done");
+  expect(await t.status(id, 1)).toMatchObject({ state: "done" });
+  expect(store.transcriptFor(id, store.getReview(id).versions[0])?.words[0].text).toBe(word);
+}
 
 describe("findModel", () => {
   it("prefers the most accurate model it finds", () => {
@@ -126,10 +150,9 @@ describe.skipIf(!hasFfmpeg)("local transcription", () => {
   it("prefers Cohere for English detected by Whisper", async () => {
     configureWhisper("en");
     configureCohere();
-    process.env.FRAMEJAM_TRANSCRIPT_LANGUAGE = "cs";
     const { store, id } = fixture();
     const t = createTranscriber(store);
-    expect(await t.status(id, 1)).toMatchObject({ state: "no-model", engine: "Cohere Transcribe 2" });
+    expect(await t.status(id, 1)).toEqual({ state: "ready" });
     await t.start(id, 1);
     await until(async () => (await t.status(id, 1)).state === "done");
     expect(store.transcriptFor(id, store.getReview(id).versions[0])?.words).toEqual([
@@ -164,26 +187,214 @@ describe.skipIf(!hasFfmpeg)("local transcription", () => {
     expect(fs.existsSync(cohereRun)).toBe(false);
   });
 
-  it("uses the configured language when detection fails", async () => {
-    configureWhisper();
+  it("uses the configured language when Whisper would detect something else", async () => {
+    configureWhisper("en");
     configureCohere();
     process.env.FRAMEJAM_TRANSCRIPT_LANGUAGE = " DE ";
     const { store, id } = fixture();
     const t = createTranscriber(store);
     await t.start(id, 1);
-    await until(async () => (await t.status(id, 1)).state === "done");
-    expect(store.transcriptFor(id, store.getReview(id).versions[0])?.words[0].text).toBe("Cohere-de");
+    await expectWord(t, store, id, "Cohere-de");
   });
 
-  it("uses Cohere auto-detection when no other language source is available", async () => {
+  it("requires a supported explicit language without Whisper", async () => {
     process.env.FRAMEJAM_WHISPER = path.join(root, "missing-whisper");
-    configureCohere();
+    const cohereRun = configureCohere();
     const { store, id } = fixture();
     const t = createTranscriber(store);
-    expect((await t.status(id, 1)).state).toBe("no-model");
+    expect(await t.start(id, 1)).toMatchObject({ state: "no-tool", reason: expect.stringContaining("FRAMEJAM_TRANSCRIPT_LANGUAGE") });
+    expect(fs.existsSync(cohereRun)).toBe(false);
+    process.env.FRAMEJAM_TRANSCRIPT_LANGUAGE = " en ";
+    expect(await t.status(id, 1)).toEqual({ state: "ready" });
     await t.start(id, 1);
-    await until(async () => (await t.status(id, 1)).state === "done");
-    expect(store.transcriptFor(id, store.getReview(id).versions[0])?.words[0].text).toBe("Cohere-auto");
+    await expectWord(t, store, id, "Cohere-en");
+  });
+
+  it.each([
+    ["failed detection", "", 0.99, false],
+    ["malformed detection", "malformed", 0.99, false],
+    ["weak detection", "en", 0.72, false],
+    ["an English-only model", "en", 0.99, true],
+  ] as const)("uses installed Whisper for %s without launching Cohere", async (_case, language, p, englishOnly) => {
+    configureWhisper(language, p);
+    if (englishOnly) {
+      const english = path.join(root, "ggml-small.en.bin");
+      fs.renameSync(process.env.FRAMEJAM_WHISPER_MODEL!, english);
+      process.env.FRAMEJAM_WHISPER_MODEL = english;
+    }
+    const cohereRun = configureCohere();
+    const { store, id } = fixture();
+    const t = createTranscriber(store);
+    await t.start(id, 1);
+    await expectWord(t, store, id, "Hello");
+    expect(fs.existsSync(cohereRun)).toBe(false);
+  });
+
+  it.each([0.51, 0.99])("keeps a Czech tail away from Cohere with intro probability %s", async (probability) => {
+    configureWhisper("en");
+    const cli = process.env.FRAMEJAM_WHISPER!;
+    const fake = fs.readFileSync(cli, "utf8").replace("while [", `printf '%s\\n' "$*" > "$0.args"
+while [`).replace('  if [ "$1" = "-dl" ]; then', `  if [ "$1" = "-f" ]; then
+    lang=en
+    p=${probability}
+    case "$2" in */language-tail.wav) lang=cs; p=0.99 ;; esac
+  fi
+  if [ "$1" = "-dl" ]; then`).replace("language: en (p = 0.99)", "language: $lang (p = $p)");
+    fs.writeFileSync(cli, fake);
+    const cohereRun = configureCohere();
+    const { store, id } = fixture(40);
+    const t = createTranscriber(store);
+    await t.start(id, 1);
+    await expectWord(t, store, id, "Hello");
+    expect(fs.existsSync(cohereRun)).toBe(false);
+    expect(fs.readFileSync(cli + ".args", "utf8")).toContain(probability < 0.8 ? "-l cs" : "-l auto");
+  });
+
+  it("starts installed Whisper automatically while Cohere is offered as an upgrade", async () => {
+    configureWhisper("en");
+    const cohereRun = configureCohere();
+    fs.rmSync(cohereRepo(), { recursive: true });
+    const { store, id } = fixture();
+    const t = createTranscriber(store);
+    expect(await t.status(id, 1)).toEqual({ state: "ready" });
+    await t.start(id, 1);
+    await expectWord(t, store, id, "Hello");
+    expect(t.cohereStatus()).toMatchObject({ state: "available" });
+    expect(fs.existsSync(cohereRun)).toBe(false);
+  });
+
+  it("shows measured download progress after explicit Cohere setup", async () => {
+    configureCohere();
+    fs.rmSync(cohereRepo(), { recursive: true });
+    const blobs = path.join(cohereRepo(), "blobs");
+    fs.mkdirSync(blobs, { recursive: true });
+    const part = path.join(blobs, "fa297096a0ca09110b7d21c89a8987ed5e8bfbd377809221dd45f0da11319e30.incomplete");
+    const release = path.join(root, "release-setup");
+    fs.writeFileSync(process.env.FRAMEJAM_COHERE_PYTHON!, `#!/bin/sh
+echo "cohere: downloading" >&2
+while [ ! -f "${release}" ]; do sleep .02; done
+`);
+    const { store } = fixture();
+    const t = createTranscriber(store);
+    try {
+      expect(t.cohereStatus()).toMatchObject({ state: "available" });
+      expect(t.setupCohere().state).toBe("running");
+      fs.closeSync(fs.openSync(part, "w"));
+      fs.truncateSync(part, 2147411783);
+      await until(async () => "downloading" in t.cohereStatus());
+      expect(t.cohereStatus()).toMatchObject({ state: "running", downloading: 0.5 });
+      cacheCohere();
+      fs.writeFileSync(release, "");
+      await until(async () => t.cohereStatus().state === "unavailable");
+      expect(t.cohereStatus().state).toBe("unavailable");
+    } finally {
+      await t.shutdown();
+    }
+  });
+
+  it("times out Cohere setup and permits a second explicit attempt", async () => {
+    configureCohere();
+    fs.rmSync(cohereRepo(), { recursive: true });
+    const cli = process.env.FRAMEJAM_COHERE_PYTHON!;
+    fs.writeFileSync(cli, '#!/bin/sh\nexec sleep 30\n');
+    const { store } = fixture();
+    const t = createTranscriber(store, { download: 250 });
+    try {
+      expect(t.setupCohere().state).toBe("running");
+      await until(async () => t.cohereStatus().state === "failed");
+      expect(t.cohereStatus()).toMatchObject({ state: "failed", error: expect.stringContaining("timed out") });
+      fs.writeFileSync(cli, '#!/bin/sh\nexit 0\n');
+      expect(t.setupCohere().state).toBe("running");
+      cacheCohere();
+      await until(async () => t.cohereStatus().state === "unavailable");
+      expect(t.cohereStatus().state).toBe("unavailable");
+    } finally {
+      await t.shutdown();
+    }
+  });
+
+  it("does not fetch a Whisper model after a ready Cohere job fails", async () => {
+    process.env.FRAMEJAM_WHISPER = fakeWhisper();
+    process.env.FRAMEJAM_TRANSCRIPT_LANGUAGE = "de";
+    configureCohere(true);
+    const fetchMock = vi.fn(() => { throw new Error("unexpected model download"); });
+    vi.stubGlobal("fetch", fetchMock);
+    const { store, id } = fixture();
+    const t = createTranscriber(store);
+    expect(await t.status(id, 1)).toEqual({ state: "ready" });
+    await t.start(id, 1);
+    await until(async () => (await t.status(id, 1)).state === "failed");
+    expect(await t.status(id, 1)).toMatchObject({ state: "failed" });
+    expect(fetchMock).not.toHaveBeenCalled();
+  });
+
+  it("downloads Whisper only on an explicit request for that model", async () => {
+    process.env.FRAMEJAM_WHISPER = fakeWhisper();
+    const fetchMock = vi.fn(async () => new Response("model", { headers: { "content-length": "5" } }));
+    vi.stubGlobal("fetch", fetchMock);
+    const { store, id } = fixture();
+    const t = createTranscriber(store);
+    const app = createApp({ store, baseUrl: "http://localhost", share: false }, t);
+    const endpoint = "/api/reviews/" + id + "/versions/1/transcription";
+    const post = (body: object) => app.request(endpoint, {
+      method: "POST", headers: { "content-type": "application/json" }, body: JSON.stringify(body),
+    });
+    expect(await (await post({})).json()).toMatchObject({ state: "no-model", engine: "whisper.cpp" });
+    expect(fetchMock).not.toHaveBeenCalled();
+    expect((await post({ downloadModel: "whisper.cpp" })).status).toBe(200);
+    await expectWord(t, store, id, "Hello");
+    expect(fetchMock).toHaveBeenCalledTimes(1);
+  });
+
+  it("times out stalled inference, stops its subprocesses, advances the queue and permits retry", async () => {
+    configureWhisper();
+    const cli = process.env.FRAMEJAM_WHISPER!;
+    const fake = fs.readFileSync(cli, "utf8").replace("while [", `if [ ! -e "$0.once" ]; then
+  touch "$0.once"
+  sleep 30 &
+  echo "$!" > "$0.child"
+  wait
+fi
+while [`);
+    fs.writeFileSync(cli, fake);
+    const { store, id } = fixture();
+    const next = store.openReview({ title: "Next talk", videoPath: path.join(root, "v1.mp4") }).review.id;
+    const t = createTranscriber(store, { inference: () => 250 });
+    try {
+      await t.start(id, 1);
+      await t.start(next, 1);
+      await expectWord(t, store, next, "Hello");
+      expect(await t.status(id, 1)).toMatchObject({ state: "failed", error: expect.stringContaining("timed out") });
+      const pid = fs.readFileSync(cli + ".child", "utf8").trim();
+      const state = spawnSync("ps", ["-p", pid, "-o", "state="], { encoding: "utf8" }).stdout.trim();
+      expect(state === "" || state.startsWith("Z")).toBe(true);
+      await t.start(id, 1);
+      await expectWord(t, store, id, "Hello");
+    } finally {
+      await t.shutdown();
+    }
+  });
+
+  it("kills active children and cancels queued jobs on shutdown", async () => {
+    configureWhisper();
+    const cli = process.env.FRAMEJAM_WHISPER!;
+    fs.writeFileSync(cli, '#!/bin/sh\necho "$$" > "$0.pid"\nexec sleep 30\n');
+    const { store, id } = fixture();
+    const next = store.openReview({ title: "Next talk", videoPath: path.join(root, "v1.mp4") }).review.id;
+    const t = createTranscriber(store);
+    try {
+      await t.start(id, 1);
+      await t.start(next, 1);
+      await until(async () => fs.existsSync(cli + ".pid"));
+      await t.shutdown();
+      const pid = fs.readFileSync(cli + ".pid", "utf8").trim();
+      expect(spawnSync("ps", ["-p", pid], { stdio: "ignore" }).status).toBe(1);
+      for (const queued of [id, next]) {
+        expect(await t.status(queued, 1)).toMatchObject({ state: "failed", error: expect.stringContaining("shutting down") });
+      }
+    } finally {
+      await t.shutdown();
+    }
   });
 
   it("falls back to Whisper when the Cohere process fails", async () => {
@@ -208,3 +419,20 @@ describe.skipIf(!hasFfmpeg)("local transcription", () => {
     expect(store.transcriptFor(id, store.getReview(id).versions[0])?.words[0].text).toBe("Agent");
   });
 });
+
+it.skipIf(spawnSync("python3", ["--version"], { stdio: "ignore" }).status !== 0)(
+  "keeps aligned words and logs the number of chunks missing times",
+  () => {
+    const helper = path.resolve("scripts/cohere-transcribe.py");
+    const code = [
+      "import json, runpy, sys",
+      'timed_words = runpy.run_path(sys.argv[1])["timed_words"]',
+      'print(json.dumps(timed_words([{"text": "keep", "timestamp": (0.1, 0.2)},',
+      '    {"text": "missing", "timestamp": None}, {"text": "partial", "timestamp": (0.3, None)}])))',
+    ].join("\n");
+    const result = spawnSync("python3", ["-B", "-c", code, helper], { encoding: "utf8" });
+    expect(result.status, result.stderr).toBe(0);
+    expect(JSON.parse(result.stdout)).toEqual([{ text: "keep", start: 0.1, end: 0.2 }]);
+    expect(result.stderr).toContain("skipped 2 of 3 chunks without timestamps");
+  },
+);

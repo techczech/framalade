@@ -5,7 +5,7 @@ import path from "node:path";
 import { pipeline } from "node:stream/promises";
 import { isTranscriptError, parseTranscript, type Transcript } from "../core/transcript.ts";
 import type { Store } from "../core/store.ts";
-import type { TranscriptionStatus } from "../core/types.ts";
+import type { CohereSetupStatus, TranscriptionStatus } from "../core/types.ts";
 import { dataDir, env, packageRoot } from "./paths.ts";
 import { hasFfmpeg } from "./thumbs.ts";
 
@@ -20,6 +20,8 @@ const COHERE_MODEL = {
   id: "CohereLabs/cohere-transcribe-2.0",
   revision: "48365bd792a8542f8a833ee468c261106a9dc80d",
   size: "about 4 GB",
+  weights: "fa297096a0ca09110b7d21c89a8987ed5e8bfbd377809221dd45f0da11319e30",
+  weightBytes: 4294823566,
 };
 const COHERE_LANGUAGES = new Set("ar de el en es fr it ja ko nl pl pt vi zh".split(" "));
 const COHERE_SCRIPT = path.join(packageRoot, "scripts", "cohere-transcribe.py");
@@ -30,7 +32,7 @@ const MODEL_RANK = ["large-v3-turbo", "large-v3", "large", "medium", "small", "b
 const modelsDir = () => path.join(dataDir(), "models");
 
 function onPath(cmd: string): string | undefined {
-  const res = spawnSync(process.platform === "win32" ? "where" : "which", [cmd], { encoding: "utf8" });
+  const res = spawnSync(process.platform === "win32" ? "where" : "which", [cmd], { encoding: "utf8", timeout: 5000, windowsHide: true });
   return res.status === 0 ? res.stdout.split(/\r?\n/)[0]?.trim() || undefined : undefined;
 }
 
@@ -67,43 +69,82 @@ export function findModel(multilingualOnly = false): string | undefined {
   return found.sort((a, b) => rank(a) - rank(b))[0];
 }
 
-function findCohereRuntime(): { command: string; args: string[] } | undefined {
+function findCohereRuntime(): Runtime | undefined {
   const configured = env("COHERE_PYTHON");
   if (configured === "off") return undefined;
   if (configured) {
     const command = fs.existsSync(configured) ? configured : onPath(configured);
-    return command ? { command, args: [] } : undefined;
+    return command ? { command } : undefined;
   }
   const uv = onPath("uv");
-  return uv ? { command: uv, args: ["run", "--no-project", "--script"] } : undefined;
+  return uv ? { command: uv, uv: true } : undefined;
+}
+
+function cohereArgs(runtime: Runtime, offline: boolean, args: string[]): string[] {
+  const run = runtime.uv ? ["run", "--no-project", ...(offline ? ["--offline"] : []), "--script"] : [];
+  return [...run, COHERE_SCRIPT, ...args];
+}
+
+function cohereCacheDir(): string {
+  const hfHome = process.env.HF_HOME || path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache"), "huggingface");
+  const hub = process.env.HF_HUB_CACHE || process.env.HUGGINGFACE_HUB_CACHE || path.join(hfHome, "hub");
+  return path.resolve(hub.replace(/^~(?=$|[/\\])/, os.homedir()), "models--" + COHERE_MODEL.id.replace("/", "--"));
 }
 
 function cachedCohereModel(): string | undefined {
-  const hfHome = process.env.HF_HOME || path.join(process.env.XDG_CACHE_HOME || path.join(os.homedir(), ".cache"), "huggingface");
-  const hub = process.env.HF_HUB_CACHE || process.env.HUGGINGFACE_HUB_CACHE || path.join(hfHome, "hub");
-  const modelDir = "models--" + COHERE_MODEL.id.replace("/", "--");
-  const snapshot = path.resolve(hub.replace(/^~(?=$|[/\\])/, os.homedir()), modelDir, "snapshots", COHERE_MODEL.revision);
-  const files = ["model.safetensors", "config.json", "processor_config.json", "tokenizer.json", "tokenizer_config.json"];
+  const snapshot = path.join(cohereCacheDir(), "snapshots", COHERE_MODEL.revision);
+  const files = ["model.safetensors", "config.json", "generation_config.json", "processor_config.json",
+    "tokenizer.json", "tokenizer_config.json", "alignment_tokenizer/tokenizer.json", "alignment_tokenizer/tokenizer_config.json"];
   return files.every((file) => fs.existsSync(path.join(snapshot, file))) ? snapshot : undefined;
 }
 
+function cohereDownloadProgress(): number {
+  // The pinned weight file accounts for nearly all of the model download.
+  const blob = path.join(cohereCacheDir(), "blobs", COHERE_MODEL.weights);
+  const bytes = (fs.statSync(blob, { throwIfNoEntry: false }) ?? fs.statSync(blob + ".incomplete", { throwIfNoEntry: false }))?.size ?? 0;
+  return Math.min(1, bytes / COHERE_MODEL.weightBytes);
+}
+
 const multilingual = (model: string) => !/\.en[.-]/.test(path.basename(model));
-const supportsCohere = (language?: string) => !language || COHERE_LANGUAGES.has(language);
+const supportsCohere = (language?: string): language is string => language !== undefined && COHERE_LANGUAGES.has(language);
 
 function configuredLanguage(): string | undefined {
   const language = env("TRANSCRIPT_LANGUAGE")?.trim().toLowerCase();
   return language === "auto" ? undefined : language || undefined;
 }
 
+const MINUTE = 60_000;
+const DETECTION_WINDOW = 30;
+const TIMEOUTS = {
+  extract: 10 * MINUTE,
+  detect: 2 * MINUTE,
+  download: 90 * MINUTE,
+  prepare: 5 * MINUTE,
+  inference: (seconds: number) => Math.min(12 * 60 * MINUTE, 2 * MINUTE + seconds * 4000),
+};
+
+class TranscriptionTimeout extends Error {}
+
 type Running = Extract<TranscriptionStatus, { state: "running" }>;
 type Job = Extract<TranscriptionStatus, { state: "queued" | "running" | "failed" }>;
+type Runtime = { command: string; uv?: boolean };
+
+const errorMessage = (err: unknown) => err instanceof Error ? err.message : String(err);
+const whisperDownload = { state: "no-model", engine: "whisper.cpp", modelSize: SPEECH_MODEL.size } as const;
 
 /** Transcribes versions without an attached transcript on this computer, one at a time. */
-export function createTranscriber(store: Store) {
+export function createTranscriber(store: Store, deadlines: Partial<typeof TIMEOUTS> = {}) {
+  const timeouts = { ...TIMEOUTS, ...deadlines };
+  const controller = new AbortController();
+  const signal = controller.signal;
   const jobs = new Map<string, Job>();
-  const queue: { id: string; n: number }[] = [];
+  const queue: { id: string; n: number; downloadWhisper: boolean }[] = [];
   let busy = false;
-  let tool: { whisper?: string; model?: string; multilingualModel?: string; cohere?: ReturnType<typeof findCohereRuntime>; checked: number } | undefined;
+  let draining: Promise<void> | undefined;
+  let settingUp: Promise<void> | undefined;
+  let cohereSetup: CohereSetupStatus | undefined;
+  let cohereNeedsSetup = false;
+  let tool: { whisper?: string; model?: string; multilingualModel?: string; cohere?: Runtime; checked: number } | undefined;
 
   const tools = () => {
     // Re-checked now and then, so installing a tool or model doesn't need a restart.
@@ -115,6 +156,10 @@ export function createTranscriber(store: Store) {
     return tool;
   };
 
+  function runCommand(cmd: string, args: string[], label: string, deadline: number, onStderr?: (line: string) => number | void) {
+    return exec(cmd, args, signal, label, deadline, onStderr);
+  }
+
   async function status(id: string, n: number): Promise<TranscriptionStatus> {
     const review = await store.getReview(id);
     const version = review.versions.find((v) => v.number === n);
@@ -123,43 +168,46 @@ export function createTranscriber(store: Store) {
     const job = jobs.get(`${id}:${n}`);
     if (job) return job;
     const { whisper, model, multilingualModel, cohere } = tools();
-    const ffmpeg = hasFfmpeg();
-    if (!ffmpeg) return { state: "no-tool", ffmpeg };
+    if (!hasFfmpeg()) return { state: "no-tool", ffmpeg: false };
     const language = configuredLanguage();
-    if (cohere && ((whisper && multilingualModel) || supportsCohere(language))) {
-      return cachedCohereModel() ? { state: "ready" } : { state: "no-model", engine: "Cohere Transcribe 2", modelSize: COHERE_MODEL.size };
-    }
-    if (!whisper) return { state: "no-tool", ffmpeg };
-    if (!(language && language !== "en" ? multilingualModel : model)) return { state: "no-model", engine: "whisper.cpp", modelSize: SPEECH_MODEL.size };
-    return { state: "ready" };
+    if (cohere && !cohereNeedsSetup && supportsCohere(language) && cachedCohereModel()) return { state: "ready" };
+    if (whisper) return (language && language !== "en" ? multilingualModel : model) ? { state: "ready" } : whisperDownload;
+    if (!cohere) return { state: "no-tool", ffmpeg: true };
+    const reason = supportsCohere(language)
+      ? "Set up Cohere Transcribe 2 below to transcribe in the language you set."
+      : language
+        ? `Cohere Transcribe 2 does not support language “${language}”. Whisper is needed for this language.`
+        : "The language is unknown. Install whisper.cpp with a multilingual model to detect it, or set FRAMEJAM_TRANSCRIPT_LANGUAGE to the correct language code if Cohere supports it.";
+    return { state: "no-tool", ffmpeg: true, reason };
   }
 
-  /** Queues the version. Downloads the selected speech model if needed. */
-  async function start(id: string, n: number): Promise<TranscriptionStatus> {
+  /** Only an explicit Whisper download request may install a model as part of transcription. */
+  async function start(id: string, n: number, downloadWhisper = false): Promise<TranscriptionStatus> {
     const key = `${id}:${n}`;
+    if (signal.aborted) return { state: "failed", error: errorMessage(signal.reason) };
     if (jobs.get(key)?.state === "failed") jobs.delete(key);
     const s = await status(id, n);
-    if ((s.state === "ready" || s.state === "no-model") && !jobs.has(key)) {
+    if (!signal.aborted && (s.state === "ready" || (s.state === "no-model" && downloadWhisper)) && !jobs.has(key)) {
       jobs.set(key, { state: "queued" });
-      queue.push({ id, n });
-      void drain();
+      queue.push({ id, n, downloadWhisper });
+      if (!busy) draining = drain();
     }
     return status(id, n);
   }
 
   async function drain() {
-    if (busy) return;
     busy = true;
     try {
       while (queue.length) {
-        const { id, n } = queue.shift()!;
+        const { id, n, downloadWhisper } = queue.shift()!;
         const key = `${id}:${n}`;
         try {
+          signal.throwIfAborted();
           jobs.set(key, { state: "running" });
-          await run(id, n, (state) => jobs.set(key, state));
+          await run(id, n, downloadWhisper, (state) => jobs.set(key, state));
           jobs.delete(key);
         } catch (err) {
-          jobs.set(key, { state: "failed", error: err instanceof Error ? err.message : String(err) });
+          jobs.set(key, { state: "failed", error: errorMessage(err) });
         }
       }
     } finally {
@@ -167,14 +215,55 @@ export function createTranscriber(store: Store) {
     }
   }
 
+  function cohereStatus(): CohereSetupStatus {
+    if (cohereSetup?.state === "running" && cohereSetup.downloading !== undefined) {
+      return { ...cohereSetup, downloading: cohereDownloadProgress() };
+    }
+    if (cohereSetup) return cohereSetup;
+    const cached = cachedCohereModel();
+    if (!tools().cohere || (cached && !cohereNeedsSetup)) return { state: "unavailable" };
+    return { state: "available", modelSize: cached ? undefined : COHERE_MODEL.size };
+  }
+
+  function setupCohere(): CohereSetupStatus {
+    const runtime = tools().cohere;
+    const status = cohereStatus();
+    if (runtime && !signal.aborted && (status.state === "available" || status.state === "failed")) {
+      cohereSetup = { state: "running" };
+      settingUp = installCohere(runtime);
+    }
+    return cohereStatus();
+  }
+
+  async function installCohere(runtime: Runtime) {
+    try {
+      const res = await runCommand(runtime.command, cohereArgs(runtime, false, [
+        "--download-only", "--model", COHERE_MODEL.id, "--revision", COHERE_MODEL.revision,
+      ]), "Cohere setup", timeouts.download, (line) => {
+        if (line === "cohere: downloading") cohereSetup = { state: "running", downloading: 0 };
+      });
+      if (res.code !== 0 || !cachedCohereModel()) throw commandError(res, "Cohere setup");
+      cohereNeedsSetup = false;
+      cohereSetup = undefined;
+    } catch (err) {
+      cohereSetup = { state: "failed", error: errorMessage(err) };
+    }
+  }
+
+  async function shutdown() {
+    controller.abort(new Error("The transcription server is shutting down."));
+    await Promise.all([draining, settingUp]);
+  }
+
   async function downloadModel(onProgress: (p: number) => void): Promise<string> {
     const dir = modelsDir();
     fs.mkdirSync(dir, { recursive: true });
     const file = path.join(dir, SPEECH_MODEL.file);
     const part = `${file}.part`;
+    const downloadSignal = AbortSignal.any([signal, AbortSignal.timeout(timeouts.download)]);
     onProgress(0);
     try {
-      const res = await fetch(SPEECH_MODEL.url);
+      const res = await fetch(SPEECH_MODEL.url, { signal: downloadSignal });
       if (!res.ok || !res.body) throw new Error(`Couldn't download the speech model (HTTP ${res.status})`);
       const body = res.body as unknown as AsyncIterable<Uint8Array>;
       let got = 0;
@@ -182,20 +271,49 @@ export function createTranscriber(store: Store) {
       await pipeline(async function* () {
         for await (const chunk of body) {
           got += chunk.length;
-          if (total) onProgress(got / total);
+          if (total) onProgress(Math.min(1, got / total));
           yield chunk;
         }
-      }, fs.createWriteStream(part));
+      }, fs.createWriteStream(part), { signal: downloadSignal });
+      downloadSignal.throwIfAborted();
       fs.renameSync(part, file);
       tool = undefined;
       return file;
     } catch (err) {
       fs.rmSync(part, { force: true });
+      signal.throwIfAborted();
+      if (downloadSignal.aborted) throw new TranscriptionTimeout("Whisper model download timed out.");
       throw err;
     }
   }
 
-  async function run(id: string, n: number, update: (status: Running) => void): Promise<void> {
+  async function detectLanguage(whisper: string, model: string, wav: string, seconds: number, threads: string) {
+    const detect = async (sample: string) => {
+      const result = await runCommand(whisper, ["-m", model, "-f", sample, "-t", threads, "-dl"], "Whisper language detection", timeouts.detect);
+      if (result.code !== 0) return undefined;
+      const match = /auto-detected language:\s*([a-z]{2,3})\s+\(p\s*=\s*(\d+(?:\.\d+)?)\)/.exec(result.stderr);
+      const probability = Number(match?.[2]);
+      // Reject weak guesses, particularly on music and silence. This is a routing heuristic.
+      return probability >= 0.8 && probability <= 1 ? match?.[1] : undefined;
+    };
+    if (seconds <= DETECTION_WINDOW) return { language: await detect(wav), agree: true };
+
+    // Whisper detects from the first 30 seconds of its input. Compare a separate
+    // tail sample so an intro alone cannot select Cohere for a longer render.
+    const sample = async (name: string, offset: number) => {
+      const file = path.join(path.dirname(wav), `language-${name}.wav`);
+      const res = await runCommand("ffmpeg", ["-nostdin", "-v", "error", "-ss", String(offset), "-i", wav,
+        "-t", String(DETECTION_WINDOW), "-c:a", "copy", file], "Audio sampling", timeouts.detect);
+      return res.code === 0 ? detect(file) : undefined;
+    };
+    const first = await sample("head", 0);
+    const last = await sample("tail", Math.max(DETECTION_WINDOW, seconds - DETECTION_WINDOW));
+    if (first && first === last) return { language: first, agree: true };
+    // A confident late reading can guide Whisper when the intro was ambiguous.
+    return { language: first ? undefined : last, agree: false };
+  }
+
+  async function run(id: string, n: number, downloadWhisper: boolean, update: (status: Running) => void): Promise<void> {
     const review = await store.getReview(id);
     const version = review.versions.find((v) => v.number === n);
     if (version?.transcript) return;
@@ -204,43 +322,55 @@ export function createTranscriber(store: Store) {
     const tmp = fs.mkdtempSync(path.join(os.tmpdir(), "framejam-transcribe-"));
     try {
       const wav = path.join(tmp, "audio.wav");
-      const audio = await exec("ffmpeg", ["-v", "error", "-y", "-i", video, "-vn", "-ac", "1", "-ar", "16000", "-c:a", "pcm_s16le", wav]);
+      const audio = await runCommand("ffmpeg", ["-nostdin", "-v", "error", "-y", "-i", video, "-vn", "-ac", "1", "-ar", "16000",
+        "-c:a", "pcm_s16le", "-fflags", "+bitexact", wav], "Audio extraction", timeouts.extract);
       if (audio.code !== 0 && /does not contain any stream|matches no streams/i.test(audio.stderr)) return save(id, n, { words: [], paragraphs: [] });
-      if (audio.code !== 0) throw new Error(`ffmpeg couldn't read the audio: ${audio.stderr.trim().split("\n").at(-1)}`);
+      if (audio.code !== 0) throw commandError(audio, "Audio extraction");
+      const seconds = Math.max(0, fs.statSync(wav).size - 44) / (16000 * 2);
+      const inferenceDeadline = timeouts.inference(seconds);
       const { whisper, model, multilingualModel, cohere } = tools();
       const threads = String(Math.max(1, Math.min(8, os.cpus().length - 1)));
+      const cached = cohere && !cohereNeedsSetup && !downloadWhisper ? cachedCohereModel() : undefined;
       let language = configuredLanguage();
-      if (cohere && whisper && multilingualModel) {
-        const detection = await exec(whisper, ["-m", multilingualModel, "-f", wav, "-t", threads, "-dl"]);
-        if (detection.code === 0) language = /auto-detected language:\s*([a-z]{2,3})\b/.exec(detection.stderr)?.[1] ?? language;
+      let cohereLanguage = language;
+      if (!language && cached && whisper && multilingualModel) {
+        const detected = await detectLanguage(whisper, multilingualModel, wav, seconds, threads);
+        language = detected.language;
+        cohereLanguage = detected.agree ? language : undefined;
       }
 
       const output = path.join(tmp, "words.json");
       let cohereError: string | undefined;
-      if (cohere && supportsCohere(language)) {
+      if (cohere && cached && supportsCohere(cohereLanguage)) {
         update({ state: "running", engine: "Cohere Transcribe 2", preparing: true });
-        const cached = cachedCohereModel();
-        const args = [COHERE_SCRIPT, wav, output, "--language", language ?? "auto", "--model", cached ?? COHERE_MODEL.id];
-        if (!cached) args.push("--revision", COHERE_MODEL.revision);
+        let transcribing = false;
+        let transcript: Transcript | undefined;
         try {
-          const res = await exec(cohere.command, [...cohere.args, ...args], (line) => {
-            if (line.trim() === "cohere: transcribing") update({ state: "running", engine: "Cohere Transcribe 2" });
+          const args = cohereArgs(cohere, true, [wav, output, "--language", cohereLanguage, "--model", cached]);
+          const res = await runCommand(cohere.command, args, "Cohere transcription", timeouts.prepare, (line) => {
+            if (line.startsWith("cohere: skipped ")) console.warn(line);
+            if (line === "cohere: transcribing" && !transcribing) {
+              transcribing = true;
+              update({ state: "running", engine: "Cohere Transcribe 2" });
+              return inferenceDeadline;
+            }
           });
-          const transcript = readResult(res, output, "Cohere Transcribe 2");
-          return save(id, n, transcript);
+          transcript = readResult(res, output, "Cohere Transcribe 2");
         } catch (err) {
+          if (signal.aborted || err instanceof TranscriptionTimeout) throw err;
+          if (cohere.uv && !transcribing) cohereNeedsSetup = true;
           if (!whisper) throw err;
-          cohereError = err instanceof Error ? err.message : String(err);
+          cohereError = errorMessage(err);
           fs.rmSync(output, { force: true });
         }
+        if (transcript) return save(id, n, transcript);
       }
 
-      if (!whisper) {
-        throw new Error(language ? `Install whisper.cpp to transcribe language “${language}”.` : "Install whisper.cpp to transcribe this video.");
-      }
+      if (!whisper) throw new Error("Install whisper.cpp to transcribe this video.");
       let transcript: Transcript;
       try {
         const installedModel = language && language !== "en" ? multilingualModel : model;
+        if (!installedModel && !downloadWhisper) throw new Error("Whisper needs an installed model for this language");
         const whisperModel = installedModel ?? await downloadModel((p) => {
           update({ state: "running", engine: "whisper.cpp", downloading: p });
         });
@@ -248,14 +378,14 @@ export function createTranscriber(store: Store) {
         const out = path.join(tmp, "words");
         const args = ["-m", whisperModel, "-f", wav, "-ml", "1", "-sow", "-oj", "-of", out, "-t", threads, "-pp", "-np"];
         if (multilingual(whisperModel)) args.push("-l", language ?? "auto");
-        const res = await exec(whisper, args, (line) => {
+        const res = await runCommand(whisper, args, "Whisper transcription", inferenceDeadline, (line) => {
           const m = /progress\s*=\s*(\d+)%/.exec(line);
           if (m) update({ state: "running", engine: "whisper.cpp", progress: Number(m[1]) / 100 });
         });
         transcript = readResult(res, output, "whisper.cpp");
       } catch (err) {
         if (!cohereError) throw err;
-        throw new Error(`${cohereError}. Whisper fallback: ${err instanceof Error ? err.message : String(err)}`);
+        throw new Error(`${cohereError}. Whisper fallback: ${errorMessage(err)}`);
       }
       await save(id, n, transcript);
     } finally {
@@ -266,18 +396,23 @@ export function createTranscriber(store: Store) {
   async function save(id: string, n: number, transcript: Transcript) {
     // The agent may have attached its own transcript while this ran; that one wins.
     const now = (await store.getReview(id)).versions.find((v) => v.number === n);
+    signal.throwIfAborted();
     if (now && !now.transcript) await store.setTranscript(id, n, transcript);
   }
 
-  return { status, start };
+  return { status, start, cohereStatus, setupCohere, shutdown };
 }
 
 export type Transcriber = ReturnType<typeof createTranscriber>;
 
-function readResult(result: { code: number; stderr: string }, output: string, engine: string): Transcript {
-  if (result.code !== 0 || !fs.existsSync(output)) {
-    throw new Error(`${engine} failed: ${result.stderr.trim().split("\n").at(-1) || "no output"}`);
-  }
+type CommandResult = { code: number; stderr: string };
+
+function commandError(result: CommandResult, label: string): Error {
+  return new Error(`${label} failed: ${result.stderr.trim().split("\n").at(-1) || "no output"}`);
+}
+
+function readResult(result: CommandResult, output: string, engine: string): Transcript {
+  if (result.code !== 0 || !fs.existsSync(output)) throw commandError(result, engine);
   try {
     return parseTranscript(fs.readFileSync(output, "utf8"), output);
   } catch (err) {
@@ -287,23 +422,56 @@ function readResult(result: { code: number; stderr: string }, output: string, en
   }
 }
 
-function exec(cmd: string, args: string[], onStderr?: (line: string) => void): Promise<{ code: number; stderr: string }> {
-  return new Promise((resolve) => {
-    const proc = spawn(cmd, args, { stdio: ["ignore", "ignore", "pipe"] });
+function exec(
+  cmd: string, args: string[], signal: AbortSignal, label: string, deadline: number,
+  onStderr?: (line: string) => number | void,
+): Promise<CommandResult> {
+  signal.throwIfAborted();
+  return new Promise((resolve, reject) => {
+    const group = process.platform !== "win32";
+    // uv starts Python and may start installers. Kill their process group as well.
+    const proc = spawn(cmd, args, { detached: group, stdio: ["ignore", "ignore", "pipe"], windowsHide: true });
     let stderr = "";
     let pending = "";
-    proc.stderr.on("data", (d: Buffer) => {
-      const s = d.toString();
-      stderr += s;
+    let failure: Error | undefined;
+    let timer: NodeJS.Timeout;
+    const stop = (err: Error) => {
+      if (failure) return;
+      failure = err;
+      if (proc.pid === undefined) return;
+      try {
+        if (group) process.kill(-proc.pid, "SIGKILL");
+        else if (spawnSync("taskkill", ["/pid", String(proc.pid), "/t", "/f"], { stdio: "ignore", timeout: 5000, windowsHide: true }).status !== 0) proc.kill("SIGKILL");
+      } catch (err) {
+        if ((err as NodeJS.ErrnoException).code !== "ESRCH") proc.kill("SIGKILL");
+      }
+    };
+    const abort = () => stop(signal.reason);
+    const resetTimer = (ms: number) => {
+      clearTimeout(timer);
+      timer = setTimeout(() => stop(new TranscriptionTimeout(`${label} timed out.`)), ms);
+    };
+    const reportLine = (line: string) => {
+      if (failure) return;
+      const nextDeadline = onStderr?.(line.trim());
+      if (nextDeadline !== undefined) resetTimer(nextDeadline);
+    };
+    resetTimer(deadline);
+    signal.addEventListener("abort", abort, { once: true });
+    proc.stderr.setEncoding("utf8").on("data", (s: string) => {
+      stderr = (stderr + s).slice(-65536);
       if (!onStderr) return;
       const lines = (pending + s).split(/[\r\n]+/);
-      pending = lines.pop()!;
-      for (const line of lines) onStderr(line);
+      pending = lines.pop()!.slice(-65536);
+      for (const line of lines) reportLine(line);
     });
-    proc.on("error", (err) => resolve({ code: -1, stderr: err.message }));
+    proc.on("error", (err) => { stderr = err.message; });
     proc.on("close", (code) => {
-      if (pending) onStderr?.(pending);
-      resolve({ code: code ?? -1, stderr });
+      if (pending) reportLine(pending);
+      clearTimeout(timer);
+      signal.removeEventListener("abort", abort);
+      if (failure) reject(failure);
+      else resolve({ code: code ?? -1, stderr });
     });
   });
 }

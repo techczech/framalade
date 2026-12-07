@@ -147,8 +147,8 @@ export function TranscriptPanel({ transcript, time, playing, canComment, range, 
 const started = new Set<string>();
 
 /**
- * Local transcription for a video version without a transcript: starts on its own when whisper.cpp and a model are
- * installed, and reports progress. Null when the version has a transcript, is a storyboard, or the source can't.
+ * Local transcription for a video version without a transcript. Starts automatically when the model is available.
+ * Null when the version has a transcript, is a storyboard, or the source can't transcribe.
  */
 export function useTranscription(data: ReviewDataSource, reviewId: string, version: ReviewVersion | undefined) {
   const n = version && !version.transcript && !version.panels?.length && data.transcription ? version.number : undefined;
@@ -203,16 +203,27 @@ export function TranscriptionState({ transcription }: { transcription: NonNullab
   let body: ReactNode;
   switch (status.state) {
     case "ready":
+      body = <p>Preparing audio for transcription…</p>;
+      break;
     case "queued":
+      body = <p>Waiting to transcribe this video…</p>;
+      break;
     case "running": {
-      const downloading = status.state !== "ready" && status.downloading !== undefined;
-      const progress = status.state === "ready" ? undefined : downloading ? status.downloading : status.progress;
+      const progress = status.downloading ?? status.progress;
+      let message = "Preparing audio for transcription…";
+      if (status.engine) {
+        if (status.downloading !== undefined) message = `Downloading the ${status.engine} model…`;
+        else if (status.preparing) message = `Preparing ${status.engine}…`;
+        else message = `Transcribing on this computer with ${status.engine}…`;
+      }
       body = (
         <>
-          <p>{downloading ? `Downloading the speech model…${pct(progress)}` : `Transcribing on this computer…${pct(progress)}`}</p>
-          <div className="fc-progress">
-            <span style={{ width: `${(progress ?? 0) * 100}%` }} />
-          </div>
+          <p>{message}{pct(progress)}</p>
+          {progress !== undefined && (
+            <div className="fc-progress">
+              <span style={{ width: `${progress * 100}%` }} />
+            </div>
+          )}
         </>
       );
       break;
@@ -222,7 +233,9 @@ export function TranscriptionState({ transcription }: { transcription: NonNullab
         <>
           <p>Transcribe this video to see what's said and comment on words.</p>
           <p className="hint">
-            The first time, FrameJam downloads a speech model ({status.modelSize}) from Hugging Face. Your video stays on this computer.
+            First use may download the {status.engine} model ({status.modelSize}) from Hugging Face.
+            {status.engine === "Cohere Transcribe 2" && " Setup may also download Python dependencies."}
+            {" Your video and audio stay on this computer."}
           </p>
           <button type="button" className="fc-btn sm" onClick={start}>
             Transcribe

@@ -11,7 +11,7 @@ export interface Transcript {
   paragraphs: number[];
 }
 
-export const TRANSCRIPT_FORMATS = "an .srt or .vtt file, or JSON word timings (Whisper, whisper.cpp, Deepgram, ElevenLabs, or [{ text, start, end }] in seconds)";
+export const TRANSCRIPT_FORMATS = "an .srt or .vtt file, or JSON word timings (Cohere Transcribe 2, Whisper, whisper.cpp, Deepgram, ElevenLabs, or [{ text, start, end }] in seconds)";
 
 class TranscriptError extends Error {}
 

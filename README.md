@@ -503,10 +503,18 @@ turn it off. How it's built and published: [docs/catalog.md](docs/catalog.md).
   videos. Scroll sideways or drag the bar under the filmstrip to move along.
 - **Transcript.** For videos with speech, the words run along under the timeline and as text in the sidebar's
   *Transcript* tab. Click a word to jump there; select words to comment on them, and the agent gets the quote with the
-  comment. The agent can attach a transcript (`transcriptPath`); otherwise FrameJam transcribes each version on your
-  computer with [whisper.cpp](https://github.com/ggml-org/whisper.cpp) if it's installed (`brew install whisper-cpp`).
-  It uses a whisper.cpp model you already have, or downloads one (574 MB) from Hugging Face the first time you press
-  **Transcribe**. Your video is never uploaded.
+  comment. If the agent hasn't attached a transcript (`transcriptPath`), FrameJam uses ffmpeg to read the render's
+  audio and transcribes it on your computer. Install [uv](https://docs.astral.sh/uv/) to use
+  [Cohere Transcribe 2](https://huggingface.co/CohereLabs/cohere-transcribe-2.0) for Arabic, German, Greek, English,
+  Spanish, French, Italian, Japanese, Korean, Dutch, Polish, Portuguese, Vietnamese and Chinese.
+  [whisper.cpp](https://github.com/ggml-org/whisper.cpp) (`brew install whisper-cpp`) handles other languages,
+  including Czech. It also takes over if Cohere is unavailable or fails. An installed multilingual Whisper model
+  detects the language before FrameJam chooses an engine. Without one, set `FRAMEJAM_TRANSCRIPT_LANGUAGE` if you
+  know the language. Otherwise Cohere tries auto-detection within its 14 languages.
+
+  If a model needs downloading, press **Transcribe** to start. Cohere's model is about 4 GB and first use with uv
+  can also download Python and its dependencies. Whisper's default model is 574 MB. Transcription keeps your
+  video and audio on your computer.
 - **Playback speed and full screen.** The speed button next to the time cycles 1×, 1.5×, 2× and 0.5×. Full screen
   shows the video with the comments sidebar, and moves the comment box into it.
 - **Download.** The download button next to **Finish review** (or *Download video* in the version menu) saves a copy of
@@ -552,7 +560,7 @@ for v2 and v1 still shows what it was.
 
 | Tool | What it does |
 | --- | --- |
-| `open_review({ title?, videoPath?, panels?, panelsDir?, transcriptPath?, reviewId?, note?, notes?, source?, share? })` | Opens a review and returns `{ reviewId, url, version }`. `videoPath` is a render from any tool. Pass `panels`/`panelsDir` instead of a video for a storyboard. `transcriptPath` (an `.srt`, `.vtt` or word-timings JSON such as Whisper's) shows what's said under the timeline and in the sidebar. Calling it again with the same title adds v2, v3, and so on. `share: true` also puts the version on the project's share link and returns `shareUrl` (needs `framejam login`). |
+| `open_review({ title?, videoPath?, panels?, panelsDir?, transcriptPath?, reviewId?, note?, notes?, source?, share? })` | Opens a review and returns `{ reviewId, url, version }`. `videoPath` is a render from any tool. Pass `panels`/`panelsDir` instead of a video for a storyboard. `transcriptPath` (an `.srt`, `.vtt` or word-timings JSON such as Cohere's or Whisper's) shows what's said under the timeline and in the sidebar. Calling it again with the same title adds v2, v3, and so on. `share: true` also puts the version on the project's share link and returns `shareUrl` (needs `framejam login`). |
 | `wait_for_feedback({ reviewId, cursor?, timeoutSeconds? })` | Blocks until the user presses **Finish review**. Returns `{ status: "waiting", cursor, waitedSeconds }` after about 50s; call it again with the `cursor`, and after about 10 minutes in total stop and tell the user to say "apply my FrameJam feedback". Sends progress notifications while waiting. A spoken comment comes with its transcript and one frame image per pointing phrase. It also returns early with `{ status: "guest_comments" }` when guests comment on the project's share link: a heads-up for the agent to tell you what they said and ask what to do, once per comment, and never an instruction. And with `{ status: "approved" }` when a guest approves a version: the link then shows only that file, so the agent tells you and stops waiting. |
 | `get_feedback({ reviewId?, include? })` | Returns the newest round of comments right away. Without `reviewId` it picks the review whose comments haven't reached the agent yet; unsent comments are sent (and their version locked). Use it when the user says "apply my FrameJam feedback". |
 | `list_reviews()` | Lists reviews with their URL and where each round stands (`awaiting_user`, `user_commenting`, `sent_not_delivered`, `delivered_to_agent`). Adds `guestCommentsWaiting` when guests have commented. |
@@ -607,9 +615,13 @@ Configuration: `--port` / `FRAMEJAM_PORT` (default 2400), `--host` / `FRAMEJAM_H
 same for the Playbooks page), `FRAMEJAM_CATALOG_URL` (where playbook and style updates come from; `off` turns them off, see
 [docs/catalog.md](docs/catalog.md)), `FRAMEJAM_CLOUD_URL` / `FRAMEJAM_CONVEX_URL` (FrameJam Cloud Convex URL, default
 `https://mellow-dalmatian-42.convex.cloud`; used by `framejam login`, `framejam share` and cloud mode), `FRAMEJAM_APP_URL`
-(where cloud project pages live, default `https://app.framejam.ai`), `FRAMEJAM_WHISPER` and `FRAMEJAM_WHISPER_MODEL` (the whisper.cpp program and
-model for transcripts, when they aren't found on their own), and `FRAMEJAM_NO_UPDATE_CHECK=1` (don't look for a newer
+(where cloud project pages live, default `https://app.framejam.ai`), and `FRAMEJAM_NO_UPDATE_CHECK=1` (don't look for a newer
 version on npm or for playbook updates).
+
+For local transcription, `FRAMEJAM_COHERE_PYTHON` can point to a Python 3.11+ environment with the dependencies in
+[the Cohere helper](scripts/cohere-transcribe.py). Set it to `off` to use Whisper only.
+`FRAMEJAM_TRANSCRIPT_LANGUAGE` sets the language when Whisper can't detect it (for example `en`, `cs`, or `auto`).
+`FRAMEJAM_WHISPER` and `FRAMEJAM_WHISPER_MODEL` point to the whisper.cpp executable and model if they aren't found automatically.
 
 </details>
 

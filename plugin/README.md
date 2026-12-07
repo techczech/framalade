@@ -24,8 +24,9 @@ What leaves your computer, and only to framejam.ai, npm, Hugging Face or FrameJa
   `FRAMEJAM_NO_UPDATE_CHECK=1` to turn it off; that also turns off playbook and style updates).
 - The **Feedback** button sends the note you write, and your email if you add one, to framejam.ai.
 - The **Get updates** form sends the email you enter to framejam.ai, to send you release news.
-- If you press **Transcribe** and have no speech model yet, the app downloads one (574 MB) from Hugging Face.
-  Transcription itself runs on your computer; your videos are never uploaded.
+- When you press **Transcribe**, the app may download a model from Hugging Face (about 4 GB for Cohere Transcribe 2,
+  574 MB for whisper.cpp). Cohere setup with uv may also download Python and its dependencies.
+  Transcription runs on your computer. Your video and audio stay there.
 - `framejam login` talks to FrameJam Cloud to sign you in and stores a token in `~/.framejam/auth.json`.
 - `framejam share` (or your agent, when you ask it to share a version) uploads the version you choose (its render, or a
   storyboard's panels, and a poster frame) to FrameJam Cloud, and the app then checks the cloud for comments guests

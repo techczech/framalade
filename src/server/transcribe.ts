@@ -289,7 +289,14 @@ export function createTranscriber(store: Store, deadlines: Partial<typeof TIMEOU
 
   async function detectLanguage(whisper: string, model: string, wav: string, seconds: number, threads: string) {
     const detect = async (sample: string) => {
-      const result = await runCommand(whisper, ["-m", model, "-f", sample, "-t", threads, "-dl"], "Whisper language detection", timeouts.detect);
+      let result: Awaited<ReturnType<typeof runCommand>>;
+      try {
+        result = await runCommand(whisper, ["-m", model, "-f", sample, "-t", threads, "-dl"], "Whisper language detection", timeouts.detect);
+      } catch (err) {
+        // A detection timeout means "language unknown": the render still goes to Whisper.
+        if (signal.aborted || !(err instanceof TranscriptionTimeout)) throw err;
+        return undefined;
+      }
       if (result.code !== 0) return undefined;
       const match = /auto-detected language:\s*([a-z]{2,3})\s+\(p\s*=\s*(\d+(?:\.\d+)?)\)/.exec(result.stderr);
       const probability = Number(match?.[2]);
@@ -302,8 +309,14 @@ export function createTranscriber(store: Store, deadlines: Partial<typeof TIMEOU
     // tail sample so an intro alone cannot select Cohere for a longer render.
     const sample = async (name: string, offset: number) => {
       const file = path.join(path.dirname(wav), `language-${name}.wav`);
-      const res = await runCommand("ffmpeg", ["-nostdin", "-v", "error", "-ss", String(offset), "-i", wav,
-        "-t", String(DETECTION_WINDOW), "-c:a", "copy", file], "Audio sampling", timeouts.detect);
+      let res: Awaited<ReturnType<typeof runCommand>>;
+      try {
+        res = await runCommand("ffmpeg", ["-nostdin", "-v", "error", "-ss", String(offset), "-i", wav,
+          "-t", String(DETECTION_WINDOW), "-c:a", "copy", file], "Audio sampling", timeouts.detect);
+      } catch (err) {
+        if (signal.aborted || !(err instanceof TranscriptionTimeout)) throw err;
+        return undefined;
+      }
       return res.code === 0 ? detect(file) : undefined;
     };
     const first = await sample("head", 0);
@@ -357,8 +370,10 @@ export function createTranscriber(store: Store, deadlines: Partial<typeof TIMEOU
           });
           transcript = readResult(res, output, "Cohere Transcribe 2");
         } catch (err) {
-          if (signal.aborted || err instanceof TranscriptionTimeout) throw err;
-          if (cohere.uv && !transcribing) cohereNeedsSetup = true;
+          if (signal.aborted) throw err;
+          // A timeout is a Cohere failure like any other: fall back to Whisper, and don't
+          // retry Cohere automatically (it would time out again on this render).
+          if (err instanceof TranscriptionTimeout || (cohere.uv && !transcribing)) cohereNeedsSetup = true;
           if (!whisper) throw err;
           cohereError = errorMessage(err);
           fs.rmSync(output, { force: true });

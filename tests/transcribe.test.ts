@@ -408,6 +408,23 @@ while [`);
     expect(fs.existsSync(cohereRun)).toBe(true);
   });
 
+  it("falls back to Whisper when Cohere times out, and doesn't retry Cohere", async () => {
+    configureWhisper("en");
+    const cohereRun = configureCohere();
+    const cohere = process.env.FRAMEJAM_COHERE_PYTHON!;
+    fs.writeFileSync(cohere, '#!/bin/sh\ntouch "$0.ran"\nexec sleep 30\n');
+    const { store, id } = fixture();
+    const t = createTranscriber(store, { prepare: 250 });
+    try {
+      await t.start(id, 1);
+      await until(async () => (await t.status(id, 1)).state === "done");
+      expect(store.transcriptFor(id, store.getReview(id).versions[0])?.words[0].text).toBe("Hello");
+      expect(fs.existsSync(cohereRun)).toBe(true);
+    } finally {
+      await t.shutdown();
+    }
+  });
+
   it("keeps a transcript the agent attached while it ran", async () => {
     process.env.FRAMEJAM_WHISPER = fakeWhisper();
     process.env.FRAMEJAM_WHISPER_MODEL = path.join(root, "ggml-small.bin");

@@ -395,7 +395,7 @@ export function Handoff({ reviewId, delivered, listening, outdated, autoCopied, 
               </div>
               {notice && (
                 <div className="d" data-testid="round-notice">
-                  {notice.webhook === "sent" ? "Notice sent to the webhook" : `Webhook failed (${notice.error ?? "unknown"})`}
+                  {notice.webhook === "pending" ? "Sending the notice to the webhook" : notice.webhook === "sent" ? "Notice sent to the webhook" : `Webhook failed (${notice.error ?? "unknown"})`}
                   {notice.outbox ? " · round saved in the project's outbox" : ""}.
                 </div>
               )}

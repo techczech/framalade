@@ -13,12 +13,16 @@ import { AppStore } from "./app-store.ts";
 import { configureShare, loadShareState, ShareError, type ShareState, shareStateMtime, shareUrl } from "./share.ts";
 import { isPickListening, StoreError, type NewCommentInput } from "../core/store.ts";
 import { extractFrame } from "./thumbs.ts";
-import { createClipSession, dismissClipSession, getClipSession, isClipSessionListening, sendClipChoices } from "./clip-picks.ts";
-import { noticeMtime, notifyInfo, notifyRound } from "./notify.ts";
+import { clipSessionView } from "../core/clip-picks.ts";
+import { dismissClipSession, getClipSession, isClipSessionListening, resolveVideo, sendClipChoices } from "./clip-picks.ts";
+import { noticeMtime, notifyInfo, startNotify } from "./notify.ts";
 import { skillStatus } from "./skill.ts";
 import { createTranscriber } from "./transcribe.ts";
 import { createUpdateChecker } from "./update.ts";
 import { VERSION } from "./version.ts";
+
+/** A JSON content type can't be sent cross-site without a preflight, so other sites can't make these requests. */
+const isJson = (req: Request) => Boolean(req.headers.get("content-type")?.includes("application/json"));
 
 export function createApp(ctx: McpContext) {
   const { store } = ctx;
@@ -231,12 +235,14 @@ export function createApp(ctx: McpContext) {
   });
 
   app.post("/api/reviews/:id/submit", async (c) => {
+    if (!isJson(c.req.raw)) return c.json({ error: "Expected JSON" }, 415);
     const body = (await c.req.json().catch(() => ({}))) as { message?: string };
     const id = c.req.param("id");
     const batch = await store.submit(id, body.message);
     const agentListening = await store.agentListening(id);
     const review = await store.getReview(id);
-    const notice = await notifyRound(store.root, {
+    // The outbox is written now; the webhook goes out after this answer, so a slow or dead hook never holds up Finish review.
+    const started = startNotify(store.root, {
       review,
       version: review.versions.at(-1)!.number,
       batchId: batch.id,
@@ -244,7 +250,7 @@ export function createApp(ctx: McpContext) {
       reviewUrl: (await ctx.reviewUrl?.(id)) ?? `${ctx.baseUrl}/review/${id}`,
       agentListening,
     });
-    return c.json({ batch, agentListening, ...(notice ? { notice } : {}) });
+    return c.json({ batch, agentListening, ...(started ? { notice: started.notice } : {}) });
   });
 
   app.post("/api/reviews/:id/reopen", async (c) => {
@@ -398,20 +404,23 @@ export function createApp(ctx: McpContext) {
   });
 
   // --- Clip picks: a clip-picks.json shown on a page; the user's Build/Skip choices go to the waiting agent ---
-  app.post("/api/clip-sessions", async (c) => {
-    const body = (await c.req.json().catch(() => ({}))) as { picksPath?: string; videoPath?: string };
-    if (!body.picksPath) return c.json({ error: "picksPath is required" }, 400);
-    const s = createClipSession(store.root, body.picksPath, body.videoPath);
-    return c.json({ id: s.id, url: `${ctx.baseUrl}/clips/${s.id}`, clips: s.picks.clips.length }, 201);
-  });
+  // Sessions are created by the CLI and the MCP tool (src/server/clip-picks.ts), never over HTTP: a create route would let any page name a file to stream.
   app.get("/api/clip-sessions/:id", (c) => {
     const s = getClipSession(store.root, c.req.param("id"));
-    const { videoPath: _v, ...rest } = s;
-    return c.json({ ...rest, listening: isClipSessionListening(s) });
+    return c.json(clipSessionView(s, isClipSessionListening(s)));
   });
-  app.get("/api/clip-sessions/:id/video", (c) => sendFile(getClipSession(store.root, c.req.param("id")).videoPath, c.req.raw));
-  app.post("/api/clip-sessions/:id/dismiss", (c) => c.json(dismissClipSession(store.root, c.req.param("id")).status));
+  app.get("/api/clip-sessions/:id/video", (c) => {
+    const session = getClipSession(store.root, c.req.param("id"));
+    try {
+      // Checked again at serve time: only a real video file, whatever the session file says.
+      return sendFile(resolveVideo(session.videoPath), c.req.raw);
+    } catch {
+      return c.text("Not found", 404);
+    }
+  });
+  app.post("/api/clip-sessions/:id/dismiss", (c) => (isJson(c.req.raw) ? c.json(dismissClipSession(store.root, c.req.param("id")).status) : c.json({ error: "Expected JSON" }, 415)));
   app.post("/api/clip-sessions/:id", async (c) => {
+    if (!isJson(c.req.raw)) return c.json({ error: "Expected JSON" }, 415);
     const body = (await c.req.json().catch(() => ({}))) as { choices?: unknown };
     if (!Array.isArray(body.choices)) return c.json({ error: "choices must be a list" }, 400);
     return c.json({ status: sendClipChoices(store.root, c.req.param("id"), body.choices).status });

@@ -5,6 +5,7 @@ import type { FeedbackBatch, Review, ReviewComment, ReviewVersion } from "./type
 import { GUEST_SENT_NOTE, GUEST_WAKE_NOTE, feedbackPrompt, guestCommentsPrompt, latestComments, parseProjectRef, reviewUrl, toAgentComment, versionComments } from "./feedback.ts";
 import { costBadge, playbookUpdateNotice, projectLabel, stylesSentence } from "./playbooks.ts";
 import type { ShareHooks, ShareLinkSummary } from "./share.ts";
+import { checkWebhookUrl } from "./webhook.ts";
 import { LISTEN_HEARTBEAT_MS, PICK_HEARTBEAT_MS, type Store } from "./store.ts";
 import { TRANSCRIPT_FORMATS } from "./transcript.ts";
 import { decodeWaitCursor, encodeWaitCursor } from "./wait-cursor.ts";
@@ -326,6 +327,8 @@ export function createMcpServer(ctx: CoreContext): McpServer {
     async ({ playbookId, styleId, share, notifyWebhook, ...args }) => {
       try {
         if (args.reviewId) args.reviewId = parseProjectRef(args.reviewId).reviewId;
+        // Refused before anything is opened or written, so a bad webhook never leaves a half-made version.
+        if (notifyWebhook) checkWebhookUrl(notifyWebhook);
         const opened = await store.openReview(args);
         if (notifyWebhook !== undefined) ctx.setNotifyWebhook?.(opened.review.id, notifyWebhook);
         const review = playbookId || styleId ? await store.setReviewPicks(opened.review.id, { playbookId, styleId }) : opened.review;

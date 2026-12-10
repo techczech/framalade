@@ -209,7 +209,8 @@ export interface RoundNotice {
   commentCount: number;
   /** An agent was in wait_for_feedback when the round was finished. */
   agentListening: boolean;
-  webhook: "sent" | "failed";
+  /** "pending" while the webhook request is still going out. */
+  webhook: "pending" | "sent" | "failed";
   error?: string;
   /** The outbox file in the project folder holding the round, empty if it could not be written. */
   outbox: string;

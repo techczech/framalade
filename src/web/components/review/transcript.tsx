@@ -74,6 +74,7 @@ function useFramesAt(url: string | undefined, times: number[]) {
     const seek = (t: number) =>
       new Promise<void>((resolve) => {
         video.onseeked = () => resolve();
+        video.onerror = () => resolve();
         video.currentTime = t;
       });
     video.onloadeddata = async () => {
@@ -82,24 +83,35 @@ function useFramesAt(url: string | undefined, times: number[]) {
       const canvas = document.createElement("canvas");
       canvas.width = w;
       canvas.height = h;
-      const ctx = canvas.getContext("2d")!;
+      const ctx = canvas.getContext("2d");
+      if (!ctx) return release();
       for (const t of times) {
         if (cancelled) return;
         const ck = `${url}@${t}`;
         let data = frameCache.get(ck);
         if (!data) {
-          await seek(Math.min(t + 0.05, video.duration || t));
-          ctx.drawImage(video, 0, 0, w, h);
-          data = canvas.toDataURL("image/jpeg", 0.6);
+          try {
+            await seek(Math.min(t + 0.05, video.duration || t));
+            ctx.drawImage(video, 0, 0, w, h);
+            data = canvas.toDataURL("image/jpeg", 0.6);
+          } catch {
+            // A tainted canvas or an undecodable frame: no thumbnail for this paragraph, the rest still load.
+            continue;
+          }
           frameCache.set(ck, data);
         }
         setFrames((f) => ({ ...f, [t]: data! }));
       }
+      release();
+    };
+    const release = () => {
+      video.onloadeddata = null;
       video.removeAttribute("src");
       video.load();
     };
     return () => {
       cancelled = true;
+      release();
     };
     // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for url and times
   }, [key]);

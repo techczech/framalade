@@ -6,9 +6,9 @@ import { BackHeader } from "@/components/header";
 import { NotHere } from "@/components/states";
 import { api, formatTime } from "@/lib/api";
 import { cn } from "@/lib/utils";
-import type { ClipPick, ClipSession } from "../../core/clip-picks";
+import type { ClipPick, ClipSessionView } from "../../core/clip-picks";
 
-type Session = Omit<ClipSession, "videoPath">;
+type Session = ClipSessionView;
 type Decision = "build" | "skip" | undefined;
 
 /** The source video, played only between a clip's start and end. */
@@ -48,7 +48,7 @@ function ClipPlayer({ src, start, end }: { src: string; start: number; end: numb
 }
 
 function ClipRow({ clip, src, decision, title, onDecision, onTitle }: { clip: ClipPick; src: string; decision: Decision; title: string; onDecision(d: Decision): void; onTitle(t: string): void }) {
-  const titles = [clip.hook_title, ...clip.alt_titles];
+  const titles = [...new Set([clip.hook_title, ...clip.alt_titles])];
   return (
     <section className={cn("fc-clip", decision === "build" && "is-build", decision === "skip" && "is-skip")} data-testid={`clip-${clip.id}`}>
       <ClipPlayer src={src} start={clip.start_s} end={clip.end_s} />
@@ -114,16 +114,29 @@ export function ClipPickerPage() {
 
   useEffect(() => {
     let alive = true;
+    // Polling stops once the page can no longer change: the session is gone, or no longer waiting.
+    const stop = () => clearInterval(t);
     const load = () =>
       api.clipSession(id).then(
-        (s) => alive && setSession(s),
-        () => alive && setMissing(true),
+        (s) => {
+          if (!alive) return;
+          setSession(s);
+          if (s.status !== "waiting") stop();
+        },
+        (e: Error) => {
+          if (!alive) return;
+          // Only "no such session" is final; a dropped connection (a restarting server) is retried.
+          if (/^404|No clip session/.test(e.message)) {
+            setMissing(true);
+            stop();
+          }
+        },
       );
-    void load();
     const t = setInterval(load, 4000);
+    void load();
     return () => {
       alive = false;
-      clearInterval(t);
+      stop();
     };
   }, [id]);
 
@@ -167,6 +180,7 @@ export function ClipPickerPage() {
           </button>
         </div>
         {session.status === "sent" && <p className="fc-caption">Picks sent. Ask your agent to apply them if it is not already building.</p>}
+        {session.status === "dismissed" && <p className="fc-caption" data-testid="clips-dismissed">This page was closed, so picks can no longer be sent from it. Ask your agent to open the clip picker again.</p>}
         {clips.map((c) => (
           <ClipRow
             key={c.id}

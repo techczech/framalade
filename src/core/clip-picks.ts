@@ -42,37 +42,67 @@ export interface ClipSession {
   listening?: boolean;
 }
 
-/** Checks the file's shape; returns the problems, empty when it is usable. */
+const isStr = (x: unknown): x is string => typeof x === "string";
+const isNum = (x: unknown): x is number => typeof x === "number" && Number.isFinite(x);
+const isStrList = (x: unknown): x is string[] => Array.isArray(x) && x.every(isStr);
+const isObj = (x: unknown): x is Record<string, unknown> => Boolean(x) && typeof x === "object" && !Array.isArray(x);
+
+/** Checks the file's shape, every field's type included; returns the problems, empty when it is usable. */
 export function validateClipPicks(x: unknown): string[] {
   const bad: string[] = [];
-  const f = x as Partial<ClipPicksFile> | null;
-  if (!f || typeof f !== "object") return ["The file is not a JSON object"];
-  if (typeof f.source_video !== "string" || !f.source_video) bad.push("source_video must be a path");
-  if (!Array.isArray(f.clips) || !f.clips.length) return [...bad, "clips must be a non-empty list"];
+  if (!isObj(x)) return ["The file is not a JSON object"];
+  if (!isStr(x.source_video) || !x.source_video) bad.push("source_video must be a path");
+  if (x.source_duration_s !== undefined && !isNum(x.source_duration_s)) bad.push("source_duration_s must be a number");
+  if (x.picked_by !== undefined && !isObj(x.picked_by)) bad.push("picked_by must be an object");
+  else if (isObj(x.picked_by)) for (const k of ["requested_model", "returned_model", "method"]) if (x.picked_by[k] !== undefined && !isStr(x.picked_by[k])) bad.push(`picked_by.${k} must be a string`);
+  if (!Array.isArray(x.clips) || !x.clips.length) return [...bad, "clips must be a non-empty list"];
   const seen = new Set<string>();
-  f.clips.forEach((c, i) => {
+  x.clips.forEach((c: unknown, i: number) => {
     const at = `clips[${i}]`;
-    if (typeof c?.id !== "string" || !c.id) bad.push(`${at}.id must be a string`);
+    if (!isObj(c)) return void bad.push(`${at} must be an object`);
+    if (!isStr(c.id) || !c.id) bad.push(`${at}.id must be a string`);
     else if (seen.has(c.id)) bad.push(`${at}.id "${c.id}" is used twice`);
     else seen.add(c.id);
-    if (typeof c?.start_s !== "number" || typeof c?.end_s !== "number" || !(c.end_s > c.start_s) || c.start_s < 0) bad.push(`${at} needs numbers with 0 <= start_s < end_s`);
-    if (typeof c?.hook_title !== "string") bad.push(`${at}.hook_title must be a string`);
+    if (!isNum(c.start_s) || !isNum(c.end_s) || !(c.end_s > c.start_s) || c.start_s < 0) bad.push(`${at} needs numbers with 0 <= start_s < end_s`);
+    if (!isStr(c.hook_title)) bad.push(`${at}.hook_title must be a string`);
+    if (c.rank !== undefined && !isNum(c.rank)) bad.push(`${at}.rank must be a number`);
+    for (const k of ["spoken_text", "stands_alone_because", "vertical_notes"]) if (c[k] !== undefined && !isStr(c[k])) bad.push(`${at}.${k} must be a string`);
+    for (const k of ["context_gaps", "alt_titles", "scenes"]) if (c[k] !== undefined && !isStrList(c[k])) bad.push(`${at}.${k} must be a list of strings`);
   });
   return bad;
 }
 
-/** Fills in what a lenient picker file may omit, so the page and the agent always get lists and strings. */
+/** Builds the safe shape from a file that passed validateClipPicks: only known fields, lists and strings always present, titles unique. */
 export function normaliseClips(f: ClipPicksFile): ClipPicksFile {
+  const by = isObj(f.picked_by) ? f.picked_by : undefined;
+  const pickedBy = by ? { requested_model: by.requested_model, returned_model: by.returned_model, method: by.method } : undefined;
   return {
-    ...f,
+    source_video: f.source_video,
+    ...(isNum(f.source_duration_s) ? { source_duration_s: f.source_duration_s } : {}),
+    ...(pickedBy ? { picked_by: pickedBy as ClipPicksFile["picked_by"] } : {}),
     clips: f.clips.map((c) => ({
-      ...c,
-      rank: typeof c.rank === "number" ? c.rank : 0,
-      spoken_text: c.spoken_text ?? "",
-      context_gaps: Array.isArray(c.context_gaps) ? c.context_gaps : [],
-      alt_titles: Array.isArray(c.alt_titles) ? c.alt_titles : [],
+      id: c.id,
+      rank: isNum(c.rank) ? c.rank : 0,
+      start_s: c.start_s,
+      end_s: c.end_s,
+      spoken_text: isStr(c.spoken_text) ? c.spoken_text : "",
+      ...(isStr(c.stands_alone_because) ? { stands_alone_because: c.stands_alone_because } : {}),
+      context_gaps: isStrList(c.context_gaps) ? c.context_gaps : [],
+      hook_title: c.hook_title,
+      alt_titles: [...new Set(isStrList(c.alt_titles) ? c.alt_titles : [])].filter((t) => t !== c.hook_title),
+      ...(isStrList(c.scenes) ? { scenes: c.scenes } : {}),
+      ...(isStr(c.vertical_notes) ? { vertical_notes: c.vertical_notes } : {}),
     })),
   };
+}
+
+/** A session as the page may see it: no path on this computer. */
+export type ClipSessionView = Omit<ClipSession, "videoPath" | "picksPath" | "picks"> & { picks: Omit<ClipPicksFile, "source_video"> };
+
+export function clipSessionView(s: ClipSession, listening: boolean): ClipSessionView {
+  const { videoPath: _v, picksPath: _p, picks, ...rest } = s;
+  const { source_video: _s, ...safePicks } = picks;
+  return { ...rest, picks: safePicks, listening };
 }
 
 /** What the agent receives: the chosen clips with the chosen titles, and the ids skipped. */

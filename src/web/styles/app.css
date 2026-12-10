@@ -614,7 +614,7 @@ a { color: inherit; }
 @media (max-width: 720px) { .fc-clip { grid-template-columns: 1fr; } }
 
 /* Transcript: paragraph times, frames, outline */
-.fc-transcript p { position: relative; padding-left: 0; }
+.fc-transcript p { position: relative; padding-left: 0; display: flow-root; }
 .fc-transcript p.now { box-shadow: -3px 0 0 var(--agent); padding-left: 8px; margin-left: -8px; }
 .fc-tc-time { margin-right: 6px; padding: 0 5px; border: 0; border-radius: 4px; background: var(--surface-2); color: var(--text-2); font: 500 11px/18px var(--font-mono); cursor: pointer; vertical-align: baseline; }
 .fc-tc-time:hover { background: var(--surface-3); color: var(--text); }

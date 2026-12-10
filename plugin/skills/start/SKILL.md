@@ -56,6 +56,21 @@ guessed, like the footage for an edit. Useful shortcuts when the request is shor
   wants to review it: open the newest render as a project.
 - **`/framalade` alone with nothing to go on:** ask in one line what the video should be about.
 
+## Clip picks and round notices
+
+- **A clip-picks.json from a source video** (clips proposed by you or another model: `id`, `start_s`, `end_s`,
+  `spoken_text`, `hook_title`, optional `alt_titles`, `context_gaps`, `rank`): call
+  `open_clip_picker({ picksPath, videoPath? })` (absolute paths; `videoPath` only when `source_video` in the file isn't
+  a video that exists, and it must be an mp4, m4v, mov or webm). Post the returned `url` in chat as a clickable link,
+  then call `wait_for_clip_picks({ sessionId })` right away; while it returns `waiting`, call it again. It returns
+  `{ status: "picked", build: [clips with the chosen `title`], skipped }` or `dismissed` if the user closed the page.
+  `get_clip_picks({ sessionId })` returns the same without waiting, for "apply my clip picks". Build each clip in `build`
+  with its `title`, then open each render as a project.
+- **A notice when you aren't listening:** `open_review` takes `notifyWebhook` (an http or https URL, no user:password in
+  it; empty string removes it). When the user finishes a round, Framalade POSTs a short notice to it and saves the whole
+  round in the project's outbox folder even if no agent is in `wait_for_feedback`. It is configuration kept in the data
+  folder: never put it in a repo or in chat.
+
 ## The loop
 
 0. **Pick (only when asked).** If the user names a playbook or style, use it (`get_playbook(id)` / `get_preset(id)`).

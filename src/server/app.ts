@@ -13,10 +13,16 @@ import { AppStore } from "./app-store.ts";
 import { configureShare, loadShareState, ShareError, type ShareState, shareStateMtime, shareUrl } from "./share.ts";
 import { isPickListening, StoreError, type NewCommentInput } from "../core/store.ts";
 import { extractFrame } from "./thumbs.ts";
+import { clipSessionView } from "../core/clip-picks.ts";
+import { dismissClipSession, getClipSession, isClipSessionListening, resolveVideo, sendClipChoices } from "./clip-picks.ts";
+import { noticeMtime, notifyInfo, startNotify } from "./notify.ts";
 import { skillStatus } from "./skill.ts";
 import { createTranscriber } from "./transcribe.ts";
 import { createUpdateChecker } from "./update.ts";
 import { VERSION } from "./version.ts";
+
+/** A JSON content type can't be sent cross-site without a preflight, so other sites can't make these requests. */
+const isJson = (req: Request) => Boolean(req.headers.get("content-type")?.includes("application/json"));
 
 export function createApp(ctx: McpContext) {
   const { store } = ctx;
@@ -119,6 +125,7 @@ export function createApp(ctx: McpContext) {
     ...(await store.getReview(id)),
     agentListening: await store.agentListening(id),
     agentOutdated: await store.agentOutdated(),
+    notify: notifyInfo(store.root, id),
     ...(store instanceof AppStore && (await store.isCloud(id)) ? { cloud: true } : {}),
   });
 
@@ -174,7 +181,7 @@ export function createApp(ctx: McpContext) {
     const id = c.req.param("id");
     await store.getReview(id);
     // The listening flag can expire without any file changing, so it's part of the fingerprint.
-    const fingerprint = async () => `${await store.reviewMtime(id)}:${BRAND.cloud ? shareStateMtime(store.root, id) : 0}:${await store.agentListening(id)}:${await store.agentOutdated()}`;
+    const fingerprint = async () => `${await store.reviewMtime(id)}:${BRAND.cloud ? shareStateMtime(store.root, id) : 0}:${await store.agentListening(id)}:${await store.agentOutdated()}:${noticeMtime(store.root, id)}`;
     return streamSSE(c, async (stream) => {
       let last = await fingerprint();
       let alive = true;
@@ -228,10 +235,22 @@ export function createApp(ctx: McpContext) {
   });
 
   app.post("/api/reviews/:id/submit", async (c) => {
+    if (!isJson(c.req.raw)) return c.json({ error: "Expected JSON" }, 415);
     const body = (await c.req.json().catch(() => ({}))) as { message?: string };
     const id = c.req.param("id");
     const batch = await store.submit(id, body.message);
-    return c.json({ batch, agentListening: await store.agentListening(id) });
+    const agentListening = await store.agentListening(id);
+    const review = await store.getReview(id);
+    // The outbox is written now; the webhook goes out after this answer, so a slow or dead hook never holds up Finish review.
+    const started = startNotify(store.root, {
+      review,
+      version: review.versions.at(-1)!.number,
+      batchId: batch.id,
+      commentIds: batch.commentIds,
+      reviewUrl: (await ctx.reviewUrl?.(id)) ?? `${ctx.baseUrl}/review/${id}`,
+      agentListening,
+    });
+    return c.json({ batch, agentListening, ...(started ? { notice: started.notice } : {}) });
   });
 
   app.post("/api/reviews/:id/reopen", async (c) => {
@@ -382,6 +401,29 @@ export function createApp(ctx: McpContext) {
     if (playbookId && !playbooks.get(playbookId)) return c.json({ error: "Playbook not found" }, 404);
     if (styleId && !presets.get(styleId)) return c.json({ error: "Style not found" }, 404);
     return c.json(await store.resolvePick(c.req.param("id"), { playbookId, styleId }));
+  });
+
+  // --- Clip picks: a clip-picks.json shown on a page; the user's Build/Skip choices go to the waiting agent ---
+  // Sessions are created by the CLI and the MCP tool (src/server/clip-picks.ts), never over HTTP: a create route would let any page name a file to stream.
+  app.get("/api/clip-sessions/:id", (c) => {
+    const s = getClipSession(store.root, c.req.param("id"));
+    return c.json(clipSessionView(s, isClipSessionListening(s)));
+  });
+  app.get("/api/clip-sessions/:id/video", (c) => {
+    const session = getClipSession(store.root, c.req.param("id"));
+    try {
+      // Checked again at serve time: only a real video file, whatever the session file says.
+      return sendFile(resolveVideo(session.videoPath), c.req.raw);
+    } catch {
+      return c.text("Not found", 404);
+    }
+  });
+  app.post("/api/clip-sessions/:id/dismiss", (c) => (isJson(c.req.raw) ? c.json(dismissClipSession(store.root, c.req.param("id")).status) : c.json({ error: "Expected JSON" }, 415)));
+  app.post("/api/clip-sessions/:id", async (c) => {
+    if (!isJson(c.req.raw)) return c.json({ error: "Expected JSON" }, 415);
+    const body = (await c.req.json().catch(() => ({}))) as { choices?: unknown };
+    if (!Array.isArray(body.choices)) return c.json({ error: "choices must be a list" }, 400);
+    return c.json({ status: sendClipChoices(store.root, c.req.param("id"), body.choices).status });
   });
 
   // --- MCP over streamable HTTP (stateless: one server per request) --------

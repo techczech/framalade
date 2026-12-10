@@ -4,6 +4,8 @@ import type { ReviewVersion, StoryboardPanel } from "../core/types.ts";
 import { isTranscriptError, parseTranscript, type Transcript } from "../core/transcript.ts";
 import { type MediaInput, type PanelInput, StoreError } from "../core/store.ts";
 
+/** Containers a browser plays; also what a clip-picks source video may be. */
+export const VIDEO_EXTENSIONS = new Set([".mp4", ".m4v", ".mov", ".webm"]);
 export const PANEL_EXTENSIONS = new Set([".png", ".jpg", ".jpeg", ".webp", ".gif", ".svg"]);
 
 export type ResolvedMedia = Pick<ReviewVersion, "videoPath" | "panels" | "panelsDir">;

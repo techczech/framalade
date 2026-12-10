@@ -308,6 +308,7 @@ export function StoryboardReview({ r, width, role = "local", guest }: { r: Revie
       draftCount={draftCount}
       agentListening={Boolean(review.agentListening)}
       agentOutdated={Boolean(review.agentOutdated)}
+      notifyHook={Boolean(review.notify?.configured)}
       finishing={guest ? guest.busy : r.finishing}
       adding={adding}
       chip={chip}

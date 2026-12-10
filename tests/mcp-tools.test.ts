@@ -27,6 +27,7 @@ describe("tool registry", () => {
     expect(tools.map((t) => t.name).sort()).toEqual(
       [
         "add_version",
+        "get_clip_picks",
         "get_feedback",
         "get_playbook",
         "get_preset",
@@ -36,9 +37,11 @@ describe("tool registry", () => {
         "list_playbooks",
         "list_presets",
         "list_reviews",
+        "open_clip_picker",
         "open_picker",
         "open_review",
         "resolve_comments",
+        "wait_for_clip_picks",
         "wait_for_feedback",
         "wait_for_pick",
       ].sort(),

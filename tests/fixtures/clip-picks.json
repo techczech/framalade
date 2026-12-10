@@ -1,0 +1,27 @@
+{
+  "source_video": "../../presets/data-story/preview.mp4",
+  "source_duration_s": 12,
+  "picked_by": { "requested_model": "gemini-test", "returned_model": "gemini-test-001", "method": "fixture" },
+  "clips": [
+    {
+      "id": "c1", "rank": 1, "start_s": 0.5, "end_s": 3.5,
+      "spoken_text": "A fixture clip about charts that tell a story.",
+      "stands_alone_because": "It opens with the claim and closes on the payoff.",
+      "context_gaps": ["Never says what 'the dataset' is"],
+      "hook_title": "Charts that tell a story", "alt_titles": ["Stop making boring charts", "One chart, one claim"],
+      "scenes": ["s2"], "vertical_notes": "Crop to the centre third."
+    },
+    {
+      "id": "c2", "rank": 2, "start_s": 4, "end_s": 7,
+      "spoken_text": "Second clip: why labels beat legends.",
+      "stands_alone_because": "Self-contained tip.", "context_gaps": [],
+      "hook_title": "Labels beat legends", "alt_titles": ["Kill the legend"], "scenes": [], "vertical_notes": ""
+    },
+    {
+      "id": "c3", "rank": 3, "start_s": 8, "end_s": 11.5,
+      "spoken_text": "Third clip: colour with a purpose.",
+      "stands_alone_because": "Short and visual.", "context_gaps": ["Refers to 'the earlier slide'", "Assumes the viewer saw the intro"],
+      "hook_title": "Colour with a purpose", "alt_titles": [], "scenes": ["s5"], "vertical_notes": "Needs a bigger caption."
+    }
+  ]
+}

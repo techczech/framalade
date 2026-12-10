@@ -5,6 +5,7 @@ import type { FeedbackBatch, Review, ReviewComment, ReviewVersion } from "./type
 import { GUEST_SENT_NOTE, GUEST_WAKE_NOTE, feedbackPrompt, guestCommentsPrompt, latestComments, parseProjectRef, reviewUrl, toAgentComment, versionComments } from "./feedback.ts";
 import { costBadge, playbookUpdateNotice, projectLabel, stylesSentence } from "./playbooks.ts";
 import type { ShareHooks, ShareLinkSummary } from "./share.ts";
+import { checkWebhookUrl } from "./webhook.ts";
 import { LISTEN_HEARTBEAT_MS, PICK_HEARTBEAT_MS, type Store } from "./store.ts";
 import { TRANSCRIPT_FORMATS } from "./transcript.ts";
 import { decodeWaitCursor, encodeWaitCursor } from "./wait-cursor.ts";
@@ -24,6 +25,8 @@ export interface CoreContext {
   /** Sharing on this computer: absent where nothing can reach Framalade Cloud, which leaves the share tools off. */
   share?: ShareHooks;
   /** The page for a project when it isn't this app's own: a cloud project opens at its address on the web app. */
+  /** Sets or clears (empty string) the project's notify webhook. Absent where there is nowhere to keep one. */
+  setNotifyWebhook?: (reviewId: string, url: string) => void;
   reviewUrl?: (reviewId: string) => Promise<string | undefined> | string | undefined;
 }
 
@@ -317,13 +320,17 @@ export function createMcpServer(ctx: CoreContext): McpServer {
         source: sourceSchema,
         playbookId: z.string().optional().describe("The playbook picked for this video, so later versions and new chats keep it"),
         styleId: z.string().optional().describe("The style picked for this video, so later versions and new chats keep it"),
+        ...(ctx.setNotifyWebhook ? { notifyWebhook: z.string().optional().describe("A webhook URL for this project: when the user finishes a round, Framalade POSTs { projectId, version, commentCount, reviewUrl } to it and saves the round in the project's outbox folder, even if no agent is in wait_for_feedback. Empty string removes it. It is configuration: never put it in a repo.") } : {}),
         ...(ctx.share ? { share: z.boolean().optional().describe("Also put this version on the project's share link (needs `framalade login`); the result then has shareUrl to give the client") } : {}),
       },
     },
-    async ({ playbookId, styleId, share, ...args }) => {
+    async ({ playbookId, styleId, share, notifyWebhook, ...args }) => {
       try {
         if (args.reviewId) args.reviewId = parseProjectRef(args.reviewId).reviewId;
+        // Refused before anything is opened or written, so a bad webhook never leaves a half-made version.
+        if (notifyWebhook) checkWebhookUrl(notifyWebhook);
         const opened = await store.openReview(args);
+        if (notifyWebhook !== undefined) ctx.setNotifyWebhook?.(opened.review.id, notifyWebhook);
         const review = playbookId || styleId ? await store.setReviewPicks(opened.review.id, { playbookId, styleId }) : opened.review;
         const { version, created } = opened;
         const fixed = await resolveGuestFixes(review.id, undefined, args.note);

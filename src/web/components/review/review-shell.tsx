@@ -427,6 +427,7 @@ export function ReviewBottom({ r, role = "local", comments, dock, onLatest }: { 
       delivered={Boolean(batch?.deliveredAt)}
       listening={Boolean(review.agentListening)}
       outdated={Boolean(review.agentOutdated)}
+      notice={review.notify?.last && review.notify.last.version === version.number ? review.notify.last : undefined}
       autoCopied={r.autoCopied}
       count={comments.length}
       nextVersion={version.number + 1}

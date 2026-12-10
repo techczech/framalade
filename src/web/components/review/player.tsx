@@ -1,7 +1,8 @@
-import { Loader2, MessageSquarePlus, Plus, TriangleAlert } from "lucide-react";
+import { Loader2, MessageSquarePlus, Plus, Smartphone, TriangleAlert } from "lucide-react";
 import { useCallback, useEffect, useLayoutEffect, useRef, useState, type CSSProperties, type ReactNode } from "react";
 import type { ElementInfo } from "@/lib/api";
 import { connectLivePreview } from "@/lib/live-preview";
+import { PLATFORM_OVERLAYS } from "@/lib/platform-safe-areas";
 import { drawPin } from "@/lib/pin";
 import { cn, crossOriginFor } from "@/lib/utils";
 import { blockedByCors, blockedMessage } from "@/lib/video-cors";
@@ -118,7 +119,7 @@ function videoController(video: HTMLVideoElement): MediaController {
 }
 
 /** Largest box of the given aspect that fits the element. */
-function useFitBox(aspect: number) {
+function useFitBox(aspect: number, pad = 0) {
   const ref = useRef<HTMLDivElement>(null);
   const [box, setBox] = useState({ width: 0, height: 0 });
   useLayoutEffect(() => {
@@ -126,14 +127,14 @@ function useFitBox(aspect: number) {
     if (!el) return;
     const measure = () => {
       const { width, height } = el.getBoundingClientRect();
-      const w = Math.min(width, height * aspect);
+      const w = Math.min(width - 2 * pad, (height - 2 * pad) * aspect);
       setBox({ width: Math.floor(w), height: Math.floor(w / aspect) });
     };
     measure();
     const ro = new ResizeObserver(measure);
     ro.observe(el);
     return () => ro.disconnect();
-  }, [aspect]);
+  }, [aspect, pad]);
   return { ref, box };
 }
 
@@ -165,7 +166,13 @@ export function Player({
   const [native, setNative] = useState({ width: 1920, height: 1080 });
   const [status, setStatus] = useState<"loading" | "ready" | "error">("loading");
   const [error, setError] = useState<string | null>(null);
-  const { ref, box } = useFitBox(native.width / native.height);
+  // Portrait videos can be shown in a phone-shaped frame, with an overlay of a platform's own interface.
+  const portrait = !liveSrc && native.height > native.width;
+  const [phone, setPhone] = useState(false);
+  const [overlayId, setOverlayId] = useState<string>("none");
+  const phoneOn = portrait && phone;
+  const overlay = phoneOn ? PLATFORM_OVERLAYS.find((o) => o.id === overlayId) : undefined;
+  const { ref, box } = useFitBox(native.width / native.height, phoneOn ? 14 : 0);
   const videoRef = useRef<HTMLVideoElement>(null);
   const iframeRef = useRef<HTMLIFrameElement>(null);
   const onControllerRef = useRef(onController);
@@ -222,8 +229,21 @@ export function Player({
 
   return (
     <div className={cn("fc-player", className)} style={style}>
+      {portrait && (
+        <div className="fc-phone-bar" data-testid="phone-bar">
+          <button type="button" className={cn("fc-btn ghost sm", phone && "on")} aria-pressed={phone} onClick={() => setPhone((p) => !p)} data-testid="phone-toggle" title="Show the video in a phone frame">
+            <Smartphone className="fc-i xs" /> Phone
+          </button>
+          {phone &&
+            [{ id: "none", name: "No overlay" }, ...PLATFORM_OVERLAYS].map((o) => (
+              <button key={o.id} type="button" className={cn("fc-btn ghost sm", overlayId === o.id && "on")} aria-pressed={overlayId === o.id} onClick={() => setOverlayId(o.id)} data-testid={`overlay-${o.id}`}>
+                {o.name}
+              </button>
+            ))}
+        </div>
+      )}
       <div ref={ref} className="fc-player-fit">
-        <div className="frame" style={{ width: box.width || "100%", height: box.height || "100%" }}>
+        <div className={cn("frame", phoneOn && "phone")} style={{ width: box.width || "100%", height: box.height || "100%" }}>
           {liveSrc ? (
             <div className="fc-live">
               <iframe
@@ -335,6 +355,15 @@ export function Player({
               </div>
             )}
           </div>
+          {overlay && (
+            <div className="fc-platform" data-testid="platform-overlay" aria-hidden>
+              {overlay.rects.map((r) => (
+                <span key={r.label} className="rect" style={{ left: `${r.x}%`, top: `${r.y}%`, width: `${r.w}%`, height: `${r.h}%` }}>
+                  <span className="lbl">{r.label}</span>
+                </span>
+              ))}
+            </div>
+          )}
           {children}
 
           {status === "loading" && (

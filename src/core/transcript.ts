@@ -282,3 +282,36 @@ export function diffWords(original: string, replacement: string): DiffPart[] {
   }
   return parts;
 }
+
+/** One entry in the transcript's outline: where it starts (a word index and a time) and the words that name it. */
+export interface OutlineSection {
+  word: number;
+  time: number;
+  label: string;
+}
+
+const LABEL_WORDS = 8;
+
+/**
+ * A table of contents for the transcript: paragraphs grouped into sections of about `targetSeconds`, each starting
+ * at a paragraph and named by its first words. This follows the speech's own pauses, not its topics: it is a way to
+ * move around, not a summary. A section's name is a quote, so it can read oddly where a topic starts mid-sentence.
+ */
+export function transcriptOutline(t: Transcript, targetSeconds = 45): OutlineSection[] {
+  const { words } = t;
+  if (!words.length) return [];
+  const starts = t.paragraphs.length ? t.paragraphs : [0];
+  const out: OutlineSection[] = [];
+  let last = -Infinity;
+  for (const w of starts) {
+    if (out.length && words[w]!.start - last < targetSeconds) continue;
+    last = words[w]!.start;
+    const first = words
+      .slice(w, w + LABEL_WORDS)
+      .map((x) => x.text)
+      .join(" ")
+      .replace(/[\s,;:.\-–—]+$/, "");
+    out.push({ word: w, time: words[w]!.start, label: first + (w + LABEL_WORDS < words.length ? "…" : "") });
+  }
+  return out;
+}

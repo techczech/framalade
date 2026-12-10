@@ -13,6 +13,8 @@ import { AppStore } from "./app-store.ts";
 import { configureShare, loadShareState, ShareError, type ShareState, shareStateMtime, shareUrl } from "./share.ts";
 import { isPickListening, StoreError, type NewCommentInput } from "../core/store.ts";
 import { extractFrame } from "./thumbs.ts";
+import { createClipSession, dismissClipSession, getClipSession, isClipSessionListening, sendClipChoices } from "./clip-picks.ts";
+import { noticeMtime, notifyInfo, notifyRound } from "./notify.ts";
 import { skillStatus } from "./skill.ts";
 import { createTranscriber } from "./transcribe.ts";
 import { createUpdateChecker } from "./update.ts";
@@ -119,6 +121,7 @@ export function createApp(ctx: McpContext) {
     ...(await store.getReview(id)),
     agentListening: await store.agentListening(id),
     agentOutdated: await store.agentOutdated(),
+    notify: notifyInfo(store.root, id),
     ...(store instanceof AppStore && (await store.isCloud(id)) ? { cloud: true } : {}),
   });
 
@@ -174,7 +177,7 @@ export function createApp(ctx: McpContext) {
     const id = c.req.param("id");
     await store.getReview(id);
     // The listening flag can expire without any file changing, so it's part of the fingerprint.
-    const fingerprint = async () => `${await store.reviewMtime(id)}:${BRAND.cloud ? shareStateMtime(store.root, id) : 0}:${await store.agentListening(id)}:${await store.agentOutdated()}`;
+    const fingerprint = async () => `${await store.reviewMtime(id)}:${BRAND.cloud ? shareStateMtime(store.root, id) : 0}:${await store.agentListening(id)}:${await store.agentOutdated()}:${noticeMtime(store.root, id)}`;
     return streamSSE(c, async (stream) => {
       let last = await fingerprint();
       let alive = true;
@@ -231,7 +234,17 @@ export function createApp(ctx: McpContext) {
     const body = (await c.req.json().catch(() => ({}))) as { message?: string };
     const id = c.req.param("id");
     const batch = await store.submit(id, body.message);
-    return c.json({ batch, agentListening: await store.agentListening(id) });
+    const agentListening = await store.agentListening(id);
+    const review = await store.getReview(id);
+    const notice = await notifyRound(store.root, {
+      review,
+      version: review.versions.at(-1)!.number,
+      batchId: batch.id,
+      commentIds: batch.commentIds,
+      reviewUrl: (await ctx.reviewUrl?.(id)) ?? `${ctx.baseUrl}/review/${id}`,
+      agentListening,
+    });
+    return c.json({ batch, agentListening, ...(notice ? { notice } : {}) });
   });
 
   app.post("/api/reviews/:id/reopen", async (c) => {
@@ -382,6 +395,26 @@ export function createApp(ctx: McpContext) {
     if (playbookId && !playbooks.get(playbookId)) return c.json({ error: "Playbook not found" }, 404);
     if (styleId && !presets.get(styleId)) return c.json({ error: "Style not found" }, 404);
     return c.json(await store.resolvePick(c.req.param("id"), { playbookId, styleId }));
+  });
+
+  // --- Clip picks: a clip-picks.json shown on a page; the user's Build/Skip choices go to the waiting agent ---
+  app.post("/api/clip-sessions", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { picksPath?: string; videoPath?: string };
+    if (!body.picksPath) return c.json({ error: "picksPath is required" }, 400);
+    const s = createClipSession(store.root, body.picksPath, body.videoPath);
+    return c.json({ id: s.id, url: `${ctx.baseUrl}/clips/${s.id}`, clips: s.picks.clips.length }, 201);
+  });
+  app.get("/api/clip-sessions/:id", (c) => {
+    const s = getClipSession(store.root, c.req.param("id"));
+    const { videoPath: _v, ...rest } = s;
+    return c.json({ ...rest, listening: isClipSessionListening(s) });
+  });
+  app.get("/api/clip-sessions/:id/video", (c) => sendFile(getClipSession(store.root, c.req.param("id")).videoPath, c.req.raw));
+  app.post("/api/clip-sessions/:id/dismiss", (c) => c.json(dismissClipSession(store.root, c.req.param("id")).status));
+  app.post("/api/clip-sessions/:id", async (c) => {
+    const body = (await c.req.json().catch(() => ({}))) as { choices?: unknown };
+    if (!Array.isArray(body.choices)) return c.json({ error: "choices must be a list" }, 400);
+    return c.json({ status: sendClipChoices(store.root, c.req.param("id"), body.choices).status });
   });
 
   // --- MCP over streamable HTTP (stateless: one server per request) --------

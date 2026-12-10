@@ -34,7 +34,7 @@ describe("stdio transport (how Cursor and Claude Code launch framalade)", () => 
 
   it("serves MCP on stdio and hosts the review UI on the HTTP port", async () => {
     const { tools } = await client.listTools();
-    expect(tools).toHaveLength(15);
+    expect(tools).toHaveLength(18);
     expect(tools.map((tool) => tool.name)).not.toContain("share_project");
     expect(tools.map((tool) => tool.name)).not.toContain("list_share_links");
     expect(tools.find((tool) => tool.name === "open_review")?.inputSchema.properties).not.toHaveProperty("share");

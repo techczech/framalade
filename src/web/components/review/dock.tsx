@@ -1,6 +1,7 @@
 import { Check, CheckCheck, Clock, Copy, Loader2, MapPin, MoveHorizontal, Pencil, X } from "lucide-react";
 import { forwardRef, useEffect, useLayoutEffect, useRef, useState, type ReactNode } from "react";
 import { toast } from "sonner";
+import type { RoundNotice } from "@/lib/api";
 import { copyText, formatTime, handoffMessage, type ElementInfo } from "@/lib/api";
 import { elementLabel } from "@/lib/live-preview";
 import { cn, COPY_KEYS, FINISH_KEYS } from "@/lib/utils";
@@ -33,7 +34,7 @@ export const FINISH_PRIMARY: DockPrimary = {
 const OUTDATED_HELP =
   "Your agent is running Framalade from before the last update, so this page can't tell whether it's listening. Restart the framalade MCP server in your agent (Cursor: Settings → MCP) to fix it.";
 
-export function AgentLine({ listening, outdated, className }: { listening: boolean; outdated?: boolean; className?: string }) {
+export function AgentLine({ listening, outdated, hook, className }: { listening: boolean; outdated?: boolean; hook?: boolean; className?: string }) {
   if (outdated && !listening) {
     return (
       <span className={cn("fc-agent fc-grow outdated", className)} title={OUTDATED_HELP}>
@@ -52,7 +53,9 @@ export function AgentLine({ listening, outdated, className }: { listening: boole
       }
     >
       <span className="dot" />
-      <span className="fc-truncate">{listening ? "Agent listening · starts when you finish" : "Agent not listening · you'll paste one line after"}</span>
+      <span className="fc-truncate" data-testid="agent-line">
+        {listening ? "Agent listening · starts when you finish" : hook ? "Agent not listening · the webhook and outbox get a notice when you finish" : "Agent not listening · you'll paste one line after"}
+      </span>
     </span>
   );
 }
@@ -65,6 +68,8 @@ interface DockProps {
   draftCount: number;
   agentListening: boolean;
   agentOutdated?: boolean;
+  /** The project has a notify webhook. */
+  notifyHook?: boolean;
   finishing: boolean;
   adding: boolean;
   onText(t: string): void;
@@ -98,6 +103,7 @@ export const FeedbackDock = forwardRef<HTMLTextAreaElement, DockProps>(function 
     draftCount,
     agentListening,
     agentOutdated,
+    notifyHook,
     finishing,
     adding,
     onText,
@@ -218,7 +224,7 @@ export const FeedbackDock = forwardRef<HTMLTextAreaElement, DockProps>(function 
         </div>
       </div>
       <div className="send">
-        {status ?? <AgentLine listening={agentListening} outdated={agentOutdated} />}
+        {status ?? <AgentLine listening={agentListening} outdated={agentOutdated} hook={notifyHook} />}
         {beforeFinish}
         <button
           type="button"
@@ -246,11 +252,13 @@ interface HandoffProps {
   autoCopied?: boolean;
   count: number;
   nextVersion: number;
+  /** What happened to the notify hook when this round was finished, if the project has one. */
+  notice?: RoundNotice;
   onReopen(): Promise<void>;
 }
 
 /** Replaces the comment box once a review is finished: says whether the agent has it, and lets you reopen it. */
-export function Handoff({ reviewId, delivered, listening, outdated, autoCopied, count, nextVersion, onReopen }: HandoffProps) {
+export function Handoff({ reviewId, delivered, listening, outdated, autoCopied, count, nextVersion, notice, onReopen }: HandoffProps) {
   // `copies` counts copies (including the automatic one on finish) so each restarts the "Copied" flash.
   const [copies, setCopies] = useState(autoCopied ? 1 : 0);
   const [copied, setCopied] = useState(Boolean(autoCopied));
@@ -385,6 +393,12 @@ export function Handoff({ reviewId, delivered, listening, outdated, autoCopied, 
                     ? `Your agent wasn't listening, so this line is on your clipboard. Pasting it hands over your ${comments}:`
                     : `Your agent isn't listening right now. Paste this into your chat and it picks up your ${comments}:`}
               </div>
+              {notice && (
+                <div className="d" data-testid="round-notice">
+                  {notice.webhook === "sent" ? "Notice sent to the webhook" : `Webhook failed (${notice.error ?? "unknown"})`}
+                  {notice.outbox ? " · round saved in the project's outbox" : ""}.
+                </div>
+              )}
               {outdated && <div className="d fc-t3" title={OUTDATED_HELP}>Restart the framalade MCP server so this page can see when your agent is listening.</div>}
             </div>
             {editButton}

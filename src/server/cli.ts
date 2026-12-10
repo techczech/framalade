@@ -13,6 +13,8 @@ import { login, logout, shouldOpenBrowser, whoami } from "./login.ts";
 import { AppStore } from "./app-store.ts";
 import { readAuth } from "./auth.ts";
 import { cloudModeOn, setCloudMode } from "./cloud-mode.ts";
+import { createClipSession } from "./clip-picks.ts";
+import { setNotifyWebhook } from "./notify.ts";
 import { describeShare, findProject, shareVersion, startSharePuller } from "./share.ts";
 import { DEFAULT_CLOUD_URL, cloudReviewUrl } from "./cloud.ts";
 import { DEFAULT_PORT, catalogDir, dataDir, env, setupInfo } from "./paths.ts";
@@ -24,6 +26,8 @@ const HELP = `framalade — review videos and storyboards from your coding agent
 Usage:
   framalade install [app...] Set up Framalade for cursor, claude and/or codex (default: every one found), start the UI
   framalade start            Start the web UI in the background (if it isn't running yet) and print its URL
+  framalade clips <clip-picks.json> [--video <file>]  Show a clip-picks file on the clip picker page and print its URL
+  framalade notify <project> --webhook <url> | --clear  Notify a webhook when you finish a round (kept in the data folder, not in any repo)
   framalade [serve]          Start the web UI + MCP over HTTP in this terminal (http://localhost:${DEFAULT_PORT}, MCP at /mcp)
   framalade --stdio          MCP over stdio for Cursor / Claude Code / Codex (also hosts the web UI if the port is free)
 ${BRAND.cloud ? `  framalade login            Sign in to Framalade Cloud (prints a code and opens the browser)
@@ -54,6 +58,9 @@ const { values, positionals } = parseArgs({
     browser: { type: "boolean", default: false },
     "no-browser": { type: "boolean", default: false },
     version: { type: "string" },
+    video: { type: "string" },
+    webhook: { type: "string" },
+    clear: { type: "boolean", default: false },
     help: { type: "boolean", short: "h", default: false },
   },
 });
@@ -265,6 +272,34 @@ async function runShare(): Promise<never> {
   }
 }
 if (positionals[0] === "share") await runShare();
+
+/** `framalade clips <clip-picks.json>`: starts a clip-picker page and prints its address. The agent collects the picks with wait_for_clip_picks. */
+async function runClips(): Promise<never> {
+  const file = positionals[1];
+  if (!file) await finish({ ok: false, text: "Usage: framalade clips <clip-picks.json> [--video <source video>]" });
+  try {
+    const session = createClipSession(store.root, file!, values.video);
+    const ui = await ensureRunning();
+    return await finish({ ok: ui.ok, text: `${session.picks.clips.length} clips from ${session.videoPath}\nOpen ${baseUrl}/clips/${session.id}\nThe choices are saved in ${path.join(store.root, "clip-picks", `${session.id}.json`)} once you press Send picks.` });
+  } catch (err) {
+    return await finish({ ok: false, text: err instanceof Error ? err.message : "Could not open the clip picker." });
+  }
+}
+if (positionals[0] === "clips") await runClips();
+
+/** `framalade notify <project> --webhook <url>`: set or clear a project's webhook. */
+async function runNotify(): Promise<never> {
+  const ref = positionals.slice(1).join(" ").trim();
+  if (!ref || (!values.webhook && !values.clear)) await finish({ ok: false, text: "Usage: framalade notify <project id or title> --webhook <url>  (or --clear)" });
+  try {
+    const project = await findProject(store, ref);
+    setNotifyWebhook(store.root, project.id, values.clear ? null : values.webhook);
+    return await finish({ ok: true, text: values.clear ? `Notify webhook removed from ${project.title}.` : `Finishing a round in ${project.title} now posts a notice to the webhook and saves it in the project's outbox.` });
+  } catch (err) {
+    return await finish({ ok: false, text: err instanceof Error ? err.message : "Could not set the webhook." });
+  }
+}
+if (positionals[0] === "notify") await runNotify();
 const catalogSettings = catalogConfig();
 let catalogClient: CatalogClient | undefined;
 const ctx = { store, baseUrl, reviewUrl: async (id: string) => ((await store.isCloud(id)) ? cloudReviewUrl(id) : undefined), catalog: () => catalogStatus(catalogDir(store.root), catalogSettings, catalogClient) };

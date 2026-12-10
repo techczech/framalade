@@ -1,6 +1,8 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
 import type { ReviewComment, ReviewVersion, Transcript, TranscriptionStatus, TranscriptWord } from "@/lib/api";
-import { diffWords } from "../../../core/transcript";
+import { diffWords, transcriptOutline } from "../../../core/transcript";
+import { formatTime } from "@/lib/api";
+import { crossOriginFor } from "@/lib/utils";
 import type { ReviewDataSource } from "@/lib/data-source";
 import { cn } from "@/lib/utils";
 
@@ -49,6 +51,79 @@ const FILLER = /^(u+m+|u+h+|e+r+m+|h+m+|m+h*m+|a+h+)[,.!?…]*$/i;
 const HOLD_SCROLL_MS = 4000;
 
 const VIEW_KEY = "framalade.transcript.view";
+const FRAMES_KEY = "framalade.transcript.frames";
+const OUTLINE_KEY = "framalade.transcript.outline";
+/** Paragraph frames are grabbed for this many paragraphs at most, so a long video doesn't spend minutes seeking. */
+const MAX_FRAMES = 120;
+
+const frameCache = new Map<string, string>();
+
+/** One small frame per time, grabbed in the browser from the video file. Null entries are still on their way. */
+function useFramesAt(url: string | undefined, times: number[]) {
+  const key = url ? `${url}|${times.join(",")}` : "";
+  const [frames, setFrames] = useState<Record<number, string>>({});
+  useEffect(() => {
+    if (!url || !times.length) return setFrames({});
+    let cancelled = false;
+    const video = document.createElement("video");
+    video.muted = true;
+    video.preload = "auto";
+    const cors = crossOriginFor(url);
+    if (cors) video.crossOrigin = cors;
+    video.src = url;
+    const seek = (t: number) =>
+      new Promise<void>((resolve) => {
+        video.onseeked = () => resolve();
+        video.currentTime = t;
+      });
+    video.onloadeddata = async () => {
+      const h = 90;
+      const w = Math.round((video.videoWidth / video.videoHeight) * h) || 160;
+      const canvas = document.createElement("canvas");
+      canvas.width = w;
+      canvas.height = h;
+      const ctx = canvas.getContext("2d")!;
+      for (const t of times) {
+        if (cancelled) return;
+        const ck = `${url}@${t}`;
+        let data = frameCache.get(ck);
+        if (!data) {
+          await seek(Math.min(t + 0.05, video.duration || t));
+          ctx.drawImage(video, 0, 0, w, h);
+          data = canvas.toDataURL("image/jpeg", 0.6);
+          frameCache.set(ck, data);
+        }
+        setFrames((f) => ({ ...f, [t]: data! }));
+      }
+      video.removeAttribute("src");
+      video.load();
+    };
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- `key` stands for url and times
+  }, [key]);
+  return frames;
+}
+
+function useStoredFlag(key: string) {
+  const [on, setOn] = useState(() => {
+    try {
+      return localStorage.getItem(key) === "1";
+    } catch {
+      return false;
+    }
+  });
+  const set = (v: boolean) => {
+    setOn(v);
+    try {
+      localStorage.setItem(key, v ? "1" : "0");
+    } catch {
+      /* private window */
+    }
+  };
+  return [on, set] as const;
+}
 
 /** A wording change placed on the transcript: the words it covers, by index. */
 export interface PlacedEdit {
@@ -101,6 +176,8 @@ interface PanelProps {
   onWordEdit?(change: WordEditChange): Promise<boolean>;
   /** Leave the selected words as a range and write an ordinary comment instead. */
   onCommentInstead?(): void;
+  /** The video file, for showing a frame at the start of each paragraph. Without it the Frames switch is left out. */
+  frameSource?: string;
 }
 
 interface Editing {
@@ -117,7 +194,7 @@ interface Editing {
  * The transcript as paragraphs, with the user's wording changes shown in place as tracked changes (or as clean new
  * text). Click a word to jump there; select words and type over them to change them, or comment on them.
  */
-export function TranscriptPanel({ transcript, time, playing, canComment, range, onSeek, onRange, comments = [], onWordEdit, onCommentInstead }: PanelProps) {
+export function TranscriptPanel({ transcript, time, playing, canComment, range, onSeek, onRange, comments = [], onWordEdit, onCommentInstead, frameSource }: PanelProps) {
   const { words, paragraphs } = transcript;
   const rootRef = useRef<HTMLDivElement>(null);
   const userScrolled = useRef(0);
@@ -142,6 +219,10 @@ export function TranscriptPanel({ transcript, time, playing, canComment, range, 
     }
   };
 
+  const [showFrames, setShowFrames] = useStoredFlag(FRAMES_KEY);
+  const [showOutline, setShowOutline] = useStoredFlag(OUTLINE_KEY);
+  const outline = useMemo(() => transcriptOutline(transcript), [transcript]);
+
   const edits = useMemo(() => placeEdits(words, comments, canEdit), [words, comments, canEdit]);
   const editAt = useMemo(() => new Map(edits.map((e) => [e.from, e])), [edits]);
 
@@ -149,6 +230,9 @@ export function TranscriptPanel({ transcript, time, playing, canComment, range, 
     const starts = paragraphs.length ? paragraphs : [0];
     return starts.map((s, i) => ({ from: s, to: starts[i + 1] ?? words.length }));
   }, [paragraphs, words.length]);
+
+  const frameTimes = useMemo(() => (showFrames && frameSource ? blocks.slice(0, MAX_FRAMES).map((b) => words[b.from]!.start) : []), [showFrames, frameSource, blocks, words]);
+  const frames = useFramesAt(frameSource, frameTimes);
 
   // Thousands of words: they render once, and the spoken one is marked directly instead of re-rendering every frame.
   const rangeStart = range?.start;
@@ -190,10 +274,45 @@ export function TranscriptPanel({ transcript, time, playing, canComment, range, 
           </span>,
         );
       }
-      if (parts.length) out.push(<p key={b.from}>{parts}</p>);
+      if (parts.length) {
+        const t0 = words[b.from]!.start;
+        out.push(
+          <p key={b.from} data-p={b.from}>
+            <button type="button" className="fc-tc-time" data-testid="para-time" title="Jump to the start of this paragraph" onClick={() => onSeekRef.current(t0)}>
+              {formatTime(t0, false)}
+            </button>
+            {showFrames && frameSource && (
+              <span className="fc-tc-frame" data-testid="para-frame">
+                {frames[t0] && <img src={frames[t0]} alt="" onClick={() => onSeekRef.current(t0)} />}
+              </span>
+            )}
+            {parts}
+          </p>,
+        );
+      }
     }
     return out;
-  }, [blocks, words, rangeStart, rangeEnd, editAt, view, editing]);
+  }, [blocks, words, rangeStart, rangeEnd, editAt, view, editing, showFrames, frameSource, frames]);
+
+  const onSeekRef = useRef(onSeek);
+  useEffect(() => {
+    onSeekRef.current = onSeek;
+  });
+
+  // The paragraph being spoken, and the outline section it falls in, are marked so you can see where you are.
+  const nowPara = current >= 0 ? (blocks.findLast((b) => b.from <= current)?.from ?? -1) : -1;
+  const nowSection = current >= 0 ? (outline.findLast((o) => o.word <= current)?.word ?? -1) : -1;
+  useEffect(() => {
+    const el = nowPara >= 0 ? rootRef.current?.querySelector(`[data-p="${nowPara}"]`) : null;
+    el?.classList.add("now");
+    return () => el?.classList.remove("now");
+  }, [nowPara, body]);
+
+  const goTo = (section: { word: number; time: number }) => {
+    onSeek(section.time);
+    userScrolled.current = 0;
+    rootRef.current?.querySelector(`[data-p="${section.word}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+  };
 
   useEffect(() => {
     const el = speaking >= 0 ? rootRef.current?.querySelector(`[data-i="${speaking}"]`) : null;
@@ -341,6 +460,16 @@ export function TranscriptPanel({ transcript, time, playing, canComment, range, 
             Comment instead
           </button>
         )}
+        <div className="fc-seg" role="group" aria-label="Navigate the script">
+          <button type="button" aria-pressed={showOutline} onClick={() => setShowOutline(!showOutline)} data-testid="outline-toggle">
+            Outline
+          </button>
+          {frameSource && (
+            <button type="button" aria-pressed={showFrames} onClick={() => setShowFrames(!showFrames)} data-testid="frames-toggle">
+              Frames
+            </button>
+          )}
+        </div>
         {edits.length > 0 && !editing && (
           <div className="fc-seg" role="group" aria-label="Show the script">
             <button type="button" aria-pressed={view === "changes"} onClick={() => chooseView("changes")}>
@@ -352,6 +481,16 @@ export function TranscriptPanel({ transcript, time, playing, canComment, range, 
           </div>
         )}
       </div>
+      {showOutline && (
+        <nav className="fc-tc-outline" aria-label="Outline" data-testid="outline">
+          {outline.map((o) => (
+            <button key={o.word} type="button" className={cn(o.word === nowSection && "now")} onClick={() => goTo(o)} data-testid="outline-item">
+              <span className="t">{formatTime(o.time, false)}</span>
+              <span className="fc-truncate">{o.label}</span>
+            </button>
+          ))}
+        </nav>
+      )}
       {body}
     </div>
   );

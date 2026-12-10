@@ -1,7 +1,8 @@
 import type { Transcript, TranscriptWord } from "../../core/transcript";
-import type { AgentInfo, CommentKind, ElementInfo, PlaybookSummary, PresetSummary, Review, ReviewComment, ReviewVersion, StoryboardPanel, TranscriptionStatus, VideoPick } from "../../core/types";
+import type { ClipSession } from "../../core/clip-picks";
+import type { AgentInfo, CommentKind, ElementInfo, PlaybookSummary, PresetSummary, Review, ReviewComment, ReviewVersion, RoundNotice, StoryboardPanel, TranscriptionStatus, VideoPick } from "../../core/types";
 
-export type { AgentInfo, CommentKind, ElementInfo, PlaybookSummary, PresetSummary, Review, ReviewComment, ReviewVersion, StoryboardPanel, Transcript, TranscriptionStatus, TranscriptWord, VideoPick };
+export type { AgentInfo, CommentKind, ElementInfo, PlaybookSummary, PresetSummary, Review, ReviewComment, ReviewVersion, RoundNotice, StoryboardPanel, Transcript, TranscriptionStatus, TranscriptWord, VideoPick };
 
 /** From `/api/catalog`: whether playbooks update from the catalog, and how the last check went. */
 export interface CatalogStatus {
@@ -135,6 +136,10 @@ export const api = {
   catalog: () => request<CatalogStatus>("/api/catalog"),
   playbooks: () => request<{ playbooks: PlaybookSummary[] }>("/api/playbooks"),
   playbook: (id: string) => request<{ playbook: PlaybookSummary }>(`/api/playbooks/${id}`),
+  clipSession: (id: string) => request<Omit<ClipSession, "videoPath">>(`/api/clip-sessions/${id}`),
+  sendClips: (id: string, choices: { id: string; build: boolean; title?: string }[]) =>
+    request<{ status: string }>(`/api/clip-sessions/${id}`, { method: "POST", body: JSON.stringify({ choices }) }),
+  dismissClips: (id: string) => request<unknown>(`/api/clip-sessions/${id}/dismiss`, { method: "POST" }),
   activePick: () => request<VideoPick | null>("/api/picks/active"),
   pick: (id: string) => request<VideoPick>(`/api/picks/${id}`),
   dismissPick: (id: string) => request<VideoPick>(`/api/picks/${id}/dismiss`, { method: "POST" }),

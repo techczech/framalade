@@ -198,6 +198,22 @@ export interface Review {
   agentOutdated?: boolean;
   /** Computed by the API, not stored: this project lives in Framalade Cloud. */
   cloud?: boolean;
+  /** Computed by the API, not stored: the project's notify hook (the URL itself is never sent). */
+  notify?: { configured: boolean; last?: RoundNotice };
+}
+
+/** What happened to the notice sent when a round was finished (see server/notify.ts). */
+export interface RoundNotice {
+  at: string;
+  version: number;
+  commentCount: number;
+  /** An agent was in wait_for_feedback when the round was finished. */
+  agentListening: boolean;
+  webhook: "sent" | "failed";
+  error?: string;
+  /** The outbox file in the project folder holding the round, empty if it could not be written. */
+  outbox: string;
+  outboxError?: string;
 }
 
 /** The agent harness that last connected over MCP (from the MCP `initialize` client info). */

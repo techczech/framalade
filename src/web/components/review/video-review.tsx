@@ -534,6 +534,7 @@ export function VideoReview({
       draftCount={draftCount}
       agentListening={Boolean(review.agentListening)}
       agentOutdated={Boolean(review.agentOutdated)}
+      notifyHook={Boolean(review.notify?.configured)}
       finishing={guest ? guest.busy : r.finishing}
       adding={adding}
       onText={onText}
@@ -717,6 +718,7 @@ export function VideoReview({
                   commentOnRange(start, end, { focus: Boolean(guest) });
                 }}
                 comments={comments}
+                frameSource={version?.videoPath ? src : undefined}
                 onWordEdit={guest ? undefined : addWordEdit}
                 onCommentInstead={guest ? undefined : focusBox}
               />

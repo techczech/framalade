@@ -9,7 +9,14 @@ export interface TranscriptWord {
 export interface Transcript {
   words: TranscriptWord[];
   paragraphs: number[];
+  /** First word of each caption line, kept from SRT and VTT cues. Without it, captions group the words themselves. */
+  lines?: number[];
+  /** The file timed whole lines only (word times are shared out), so captions mark the line, not the word. */
+  lineTimed?: boolean;
 }
+
+/** A word while parsing: which cue it came from, and whether its time was shared out from the cue's. */
+type ParsedWord = TranscriptWord & { cue?: number; spread?: boolean };
 
 export const TRANSCRIPT_FORMATS = "an .srt or .vtt file, or JSON word timings (Whisper, whisper.cpp, Deepgram, ElevenLabs, or [{ text, start, end }] in seconds)";
 
@@ -23,7 +30,7 @@ export function parseTranscript(content: string, name = ""): Transcript {
   const text = content.replace(/^\uFEFF/, "");
   const ext = name.toLowerCase().match(/\.(\w+)$/)?.[1];
   const trimmed = text.trimStart();
-  let words: TranscriptWord[];
+  let words: ParsedWord[];
   if (ext === "json" || (!ext && /^[[{]/.test(trimmed))) {
     let data: unknown;
     try {
@@ -39,9 +46,15 @@ export function parseTranscript(content: string, name = ""): Transcript {
   } else {
     throw new TranscriptError(`Unsupported transcript file (.${ext}). Use ${TRANSCRIPT_FORMATS}`);
   }
-  words = normalize(words);
-  if (!words.length) throw new TranscriptError(`No timed words found in the transcript. Use ${TRANSCRIPT_FORMATS}`);
-  return { words, paragraphs: paragraphStarts(words) };
+  const parsed = normalize(words);
+  if (!parsed.length) throw new TranscriptError(`No timed words found in the transcript. Use ${TRANSCRIPT_FORMATS}`);
+  const clean = parsed.map(({ text, start, end }) => ({ text, start, end }));
+  const transcript: Transcript = { words: clean, paragraphs: paragraphStarts(clean) };
+  if (parsed[0]!.cue !== undefined) {
+    transcript.lines = parsed.flatMap((w, i) => (i === 0 || w.cue !== parsed[i - 1]!.cue ? [i] : []));
+    if (parsed.every((w) => w.spread)) transcript.lineTimed = true;
+  }
+  return transcript;
 }
 
 export function isTranscriptError(err: unknown): err is Error {
@@ -57,19 +70,19 @@ function clock(s: string): number {
   return parts.reduce((acc, n) => acc * 60 + n, 0);
 }
 
-function fromCues(text: string, vtt: boolean): TranscriptWord[] {
-  const words: TranscriptWord[] = [];
+function fromCues(text: string, vtt: boolean): ParsedWord[] {
+  const words: ParsedWord[] = [];
+  let cue = 0;
   for (const block of text.replace(/\r/g, "").split(/\n\s*\n/)) {
     const lines = block.split("\n");
     const at = lines.findIndex((l) => CUE_TIME.test(l));
     if (at < 0) continue;
     const [, from, to] = lines[at].match(CUE_TIME)!;
     const body = lines.slice(at + 1).join(" ");
-    if (vtt && /<\d+:\d{2}/.test(body)) {
-      words.push(...inlineTimedWords(body, clock(from), clock(to)));
-      continue;
-    }
-    words.push(...spread(stripTags(body), clock(from), clock(to)));
+    const inline = vtt && /<\d+:\d{2}/.test(body);
+    const cueWords = inline ? inlineTimedWords(body, clock(from), clock(to)) : spread(stripTags(body), clock(from), clock(to));
+    words.push(...cueWords.map((w) => ({ ...w, cue, spread: !inline })));
+    cue++;
   }
   return words;
 }
@@ -197,11 +210,11 @@ const r3 = (n: number) => Math.round(n * 1000) / 1000;
 /** Sound tags transcribers add, like (whoosh), [Music] or ♪, aren't words anyone said. */
 const SOUND_TAG = /^(\(.*\)|\[.*\]|[♪♫]+)$/;
 
-function normalize(words: TranscriptWord[]): TranscriptWord[] {
+function normalize(words: ParsedWord[]): ParsedWord[] {
   return words
-    .map((w) => ({ text: w.text.replace(/\s+/g, " ").trim(), start: Math.max(0, w.start), end: Math.max(0, w.end) }))
+    .map((w) => ({ ...w, text: w.text.replace(/\s+/g, " ").trim(), start: Math.max(0, w.start), end: Math.max(0, w.end) }))
     .filter((w) => w.text && !SOUND_TAG.test(w.text) && Number.isFinite(w.start) && Number.isFinite(w.end))
-    .map((w) => ({ text: w.text, start: r3(w.start), end: r3(Math.max(w.start, w.end)) }))
+    .map((w) => ({ ...w, start: r3(w.start), end: r3(Math.max(w.start, w.end)) }))
     .sort((a, b) => a.start - b.start);
 }
 
@@ -225,6 +238,37 @@ export function paragraphStarts(words: TranscriptWord[]): number[] {
       starts.push(i);
       since = 0;
     }
+  }
+  return starts;
+}
+
+/** A caption line holds about this many characters, like the subtitle lines on the advent calendar videos. */
+const CAPTION_CHARS = 42;
+
+/**
+ * First word of each caption line: the file's own cues when it had them, otherwise lines of up to about 42 characters
+ * that end at sentences, at pauses and, once long, at commas.
+ */
+export function captionLines(t: Transcript): number[] {
+  const { words } = t;
+  if (!words.length) return [];
+  if (t.lines?.length && t.lines[0] === 0 && t.lines.every((n) => n < words.length)) return t.lines;
+  const starts = [0];
+  let len = words[0]!.text.length;
+  for (let i = 1; i < words.length; i++) {
+    const prev = words[i - 1]!;
+    const w = words[i]!;
+    const gap = w.start - prev.end;
+    const brk =
+      len + 1 + w.text.length > CAPTION_CHARS ||
+      SENTENCE_END.test(prev.text) ||
+      gap >= 0.7 ||
+      (gap >= 0.25 && len >= 14) ||
+      (/[,;:–—]$/.test(prev.text) && len >= 24);
+    if (brk) {
+      starts.push(i);
+      len = w.text.length;
+    } else len += 1 + w.text.length;
   }
   return starts;
 }

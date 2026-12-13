@@ -6,6 +6,8 @@
 - Clip picker: `framalade clips`, `open_clip_picker`, `wait_for_clip_picks`, `get_clip_picks`, and the `/clips/<id>` page.
 - Per-project notify webhook and outbox for finished rounds; the review page shows whether an agent is listening and what the notice did.
 - Transcript: clickable paragraph times, current paragraph marked, outline, optional frames.
+- Review page: captions under the video, larger transcript text, and the line being said kept in the middle of the panel, with a **Follow video** button after you scroll away.
+- Transcript search: a box at the top of the transcript highlights every match (case ignored, phrases match across words), shows "n of N", and Enter / Shift+Enter or the arrows step through them. **Only matches** narrows the text to the paragraphs that have one; Esc or × clears. While a search is on, playback doesn't scroll the panel; click a word to jump the video there.
 
 ## 0.8.0 (unreleased): cloud projects, voice and connecting by URL
 

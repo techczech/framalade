@@ -430,6 +430,21 @@ a { color: inherit; }
 /* Sticks to the very top of the sidebar's scroll area, so text never shows through the padding above it. */
 .fc-tc-bar { position: sticky; top: -12px; z-index: 1; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 10px; margin-top: -12px; padding: 16px 0 6px; background: var(--bg); }
 .fc-tc-bar .hint { flex: 1 1 180px; }
+.fc-tc-search { flex: 1 1 100%; display: flex; flex-wrap: wrap; align-items: center; gap: 6px 8px; }
+.fc-tc-find { flex: 1 1 150px; display: flex; align-items: center; gap: 6px; height: 32px; padding: 0 6px 0 10px; border-radius: var(--radius-full); background: var(--surface); color: var(--text-3); box-shadow: inset 0 0 0 1px var(--border); transition: box-shadow .15s; }
+.fc-tc-find:focus-within { box-shadow: inset 0 0 0 1px var(--accent), 0 0 0 3px var(--accent-soft); }
+.fc-tc-find input { flex: 1; min-width: 0; border: 0; outline: none; background: none; color: var(--text); font: 400 14px/20px var(--font-sans); }
+.fc-tc-find input::-webkit-search-cancel-button { display: none; }
+.fc-tc-clear, .fc-tc-step { display: inline-flex; align-items: center; justify-content: center; border: 0; background: none; color: var(--text-2); cursor: pointer; border-radius: var(--radius-full); }
+.fc-tc-clear { width: 22px; height: 22px; }
+.fc-tc-step { width: 28px; height: 28px; }
+.fc-tc-clear:hover, .fc-tc-step:hover:not(:disabled) { background: var(--surface-2); color: var(--text); }
+.fc-tc-step:disabled { opacity: .4; cursor: default; }
+.fc-tc-nav { flex: none; display: inline-flex; align-items: center; gap: 2px; }
+.fc-tc-count { font: 500 12px/16px var(--font-mono); color: var(--text-2); min-width: 64px; margin-right: 2px; text-align: right; white-space: nowrap; }
+.fc-seg button:disabled { opacity: .5; }
+.fc-transcript .hit { background: color-mix(in srgb, var(--accent-text) 28%, transparent); box-shadow: 0 0 0 1px color-mix(in srgb, var(--accent-text) 28%, transparent); }
+.fc-transcript .hit.cur { background: color-mix(in srgb, var(--accent-text) 55%, transparent); box-shadow: 0 0 0 1.5px var(--accent-text); color: var(--text); }
 .fc-seg { display: inline-flex; padding: 2px; border-radius: var(--radius-full); background: var(--surface-2); }
 .fc-seg button { border: 0; background: none; padding: 3px 10px; border-radius: var(--radius-full); color: var(--text-2); font: 500 12px/16px var(--font-sans); }
 .fc-seg button[aria-pressed="true"] { background: var(--surface-3); color: var(--text); }

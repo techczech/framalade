@@ -1,6 +1,7 @@
 import { useEffect, useMemo, useRef, useState, type MouseEvent, type ReactNode } from "react";
+import { ChevronDown, ChevronUp, Search, X } from "lucide-react";
 import type { ReviewComment, ReviewVersion, Transcript, TranscriptionStatus, TranscriptWord } from "@/lib/api";
-import { diffWords, transcriptOutline } from "../../../core/transcript";
+import { diffWords, searchTranscript, transcriptOutline } from "../../../core/transcript";
 import { formatTime } from "@/lib/api";
 import { crossOriginFor } from "@/lib/utils";
 import type { ReviewDataSource } from "@/lib/data-source";
@@ -247,6 +248,22 @@ export function TranscriptPanel({ transcript, time, playing, canComment, range, 
   const [showOutline, setShowOutline] = useStoredFlag(OUTLINE_KEY);
   const outline = useMemo(() => transcriptOutline(transcript), [transcript]);
 
+  // Search: every match is highlighted, one is the current match (Enter / Shift+Enter move it), and the text can be
+  // narrowed to the paragraphs that have one. While a search is on, playback doesn't move the panel.
+  const [query, setQuery] = useState("");
+  const [onlyMatches, setOnlyMatches] = useState(false);
+  const [cur, setCur] = useState(0);
+  const searchRef = useRef<HTMLInputElement>(null);
+  const searching = query.trim().length > 0;
+  const searchingRef = useRef(searching);
+  searchingRef.current = searching;
+  const matches = useMemo(() => searchTranscript(words, query), [words, query]);
+  const hits = useMemo(() => {
+    const set = new Set<number>();
+    for (const m of matches) for (let i = m.from; i <= m.to; i++) set.add(i);
+    return set;
+  }, [matches]);
+
   const edits = useMemo(() => placeEdits(words, comments, canEdit), [words, comments, canEdit]);
   const editAt = useMemo(() => new Map(edits.map((e) => [e.from, e])), [edits]);
 
@@ -265,6 +282,11 @@ export function TranscriptPanel({ transcript, time, playing, canComment, range, 
     const out: ReactNode[] = [];
     let skipTo = -1;
     for (const b of blocks) {
+      if (onlyMatches && hits.size) {
+        let any = false;
+        for (let i = b.from; i < b.to && !any; i++) any = hits.has(i);
+        if (!any) continue;
+      }
       const parts: ReactNode[] = [];
       for (let i = b.from; i < b.to; i++) {
         if (i <= skipTo) continue;
@@ -283,7 +305,9 @@ export function TranscriptPanel({ transcript, time, playing, canComment, range, 
         }
         const e = editAt.get(i);
         if (e) {
-          parts.push(<EditMark key={`e-${e.id}`} edit={e} clean={view === "clean"} />, " ");
+          let hit = false;
+          for (let j = e.from; j <= e.to && !hit; j++) hit = hits.has(j);
+          parts.push(<EditMark key={`e-${e.id}`} edit={e} clean={view === "clean"} hit={hit} />, " ");
           skipTo = e.to;
           continue;
         }
@@ -292,7 +316,7 @@ export function TranscriptPanel({ transcript, time, playing, canComment, range, 
           <span
             key={i}
             data-i={i}
-            className={cn(FILLER.test(w.text) && "filler", rangeStart !== undefined && rangeEnd !== undefined && w.end > rangeStart && w.start < rangeEnd && "sel")}
+            className={cn(FILLER.test(w.text) && "filler", hits.has(i) && "hit", rangeStart !== undefined && rangeEnd !== undefined && w.end > rangeStart && w.start < rangeEnd && "sel")}
           >
             {w.text}{" "}
           </span>,
@@ -316,7 +340,7 @@ export function TranscriptPanel({ transcript, time, playing, canComment, range, 
       }
     }
     return out;
-  }, [blocks, words, rangeStart, rangeEnd, editAt, view, editing, showFrames, frameSource, frames]);
+  }, [blocks, words, rangeStart, rangeEnd, editAt, view, editing, showFrames, frameSource, frames, hits, onlyMatches]);
 
   const onSeekRef = useRef(onSeek);
   useEffect(() => {
@@ -405,7 +429,7 @@ export function TranscriptPanel({ transcript, time, playing, canComment, range, 
   // Pressing play follows again.
   const wasPlaying = useRef(playing);
   useEffect(() => {
-    if (playing && !wasPlaying.current) setFollowing(true);
+    if (playing && !wasPlaying.current && !searchingRef.current) setFollowing(true);
     wasPlaying.current = playing;
   }, [playing]);
 
@@ -420,6 +444,48 @@ export function TranscriptPanel({ transcript, time, playing, canComment, range, 
     centre(elementFor(current));
     // eslint-disable-next-line react-hooks/exhaustive-deps -- centre and elementFor read refs and the current edits
   }, [current, playing, following, editing, body]);
+
+  // The current match is outlined, on every word (or wording change) it covers.
+  const match = matches[Math.min(cur, matches.length - 1)];
+  useEffect(() => {
+    if (!match) return;
+    const els = new Set<Element>();
+    for (let i = match.from; i <= match.to; i++) {
+      const el = elementFor(i);
+      if (el) els.add(el);
+    }
+    els.forEach((el) => el.classList.add("cur"));
+    return () => els.forEach((el) => el.classList.remove("cur"));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- elementFor reads refs and the current edits
+  }, [match, body]);
+
+  /** Makes match k the current one and brings it to the middle of the panel. */
+  const jump = (k: number) => {
+    if (!matches.length) return;
+    const n = ((k % matches.length) + matches.length) % matches.length;
+    setCur(n);
+    setFollowing(false);
+    requestAnimationFrame(() => centre(elementFor(matches[n]!.from), true));
+  };
+
+  const search = (q: string) => {
+    setQuery(q);
+    if (!q.trim()) return;
+    setFollowing(false);
+    // Start from the first match at or after the words being said, so a search near the playhead lands near it.
+    const found = searchTranscript(words, q);
+    const k = Math.max(0, found.findIndex((m) => m.to >= current));
+    setCur(k);
+    if (found[k]) requestAnimationFrame(() => centre(elementFor(found[k]!.from), true));
+  };
+
+  const clearSearch = () => {
+    setQuery("");
+    setOnlyMatches(false);
+    setCur(0);
+    setFollowing(true);
+    if (current >= 0) requestAnimationFrame(() => centre(elementFor(current), true));
+  };
 
   /** The words from..to as they read now, with any wording changes inside applied. */
   const textNow = (from: number, to: number) => {
@@ -511,14 +577,14 @@ export function TranscriptPanel({ transcript, time, playing, canComment, range, 
     const mark = (e.target as Element).closest?.<HTMLElement>("[data-from]");
     if (mark && (!sel || sel.isCollapsed)) {
       const from = Number(mark.dataset.from);
-      setFollowing(true);
+      if (!searching) setFollowing(true);
       onSeek(words[from]!.start);
       if (canEdit && mark.dataset.editable) startEditing(from, Number(mark.dataset.to));
       return;
     }
     const clicked = indexOf(e.target as Node, false);
     if (clicked !== undefined && (!sel || sel.isCollapsed)) {
-      setFollowing(true);
+      if (!searching) setFollowing(true);
       onSeek(words[clicked]!.start);
     }
   };
@@ -542,6 +608,59 @@ export function TranscriptPanel({ transcript, time, playing, canComment, range, 
   return (
     <div ref={rootRef} className="fc-transcript" onMouseUp={onMouseUp}>
       <div className="fc-tc-bar">
+        <div className="fc-tc-search" role="search">
+          <label className="fc-tc-find">
+            <Search size={14} aria-hidden />
+            <input
+              ref={searchRef}
+              type="search"
+              value={query}
+              placeholder="Search the transcript"
+              aria-label="Search the transcript"
+              data-testid="transcript-search"
+              onChange={(e) => search(e.target.value)}
+              onKeyDown={(e) => {
+                if (e.key === "Enter") {
+                  e.preventDefault();
+                  jump(cur + (e.shiftKey ? -1 : 1));
+                } else if (e.key === "Escape") {
+                  e.preventDefault();
+                  e.stopPropagation();
+                  if (query) clearSearch();
+                  else searchRef.current?.blur();
+                }
+              }}
+            />
+            {query && (
+              <button type="button" className="fc-tc-clear" title="Clear the search (Esc)" aria-label="Clear the search" data-testid="search-clear" onClick={() => {
+                clearSearch();
+                searchRef.current?.focus();
+              }}>
+                <X size={14} />
+              </button>
+            )}
+          </label>
+          {searching && (
+            <>
+              <span className="fc-tc-nav">
+              <span className="fc-tc-count" aria-live="polite" data-testid="search-count">
+                {matches.length ? `${Math.min(cur, matches.length - 1) + 1} of ${matches.length}` : "No matches"}
+              </span>
+              <button type="button" className="fc-tc-step" title="Previous match (Shift+Enter)" aria-label="Previous match" disabled={!matches.length} onClick={() => jump(cur - 1)} data-testid="search-prev">
+                <ChevronUp size={16} />
+              </button>
+              <button type="button" className="fc-tc-step" title="Next match (Enter)" aria-label="Next match" disabled={!matches.length} onClick={() => jump(cur + 1)} data-testid="search-next">
+                <ChevronDown size={16} />
+              </button>
+              </span>
+              <div className="fc-seg" role="group" aria-label="Which paragraphs to show">
+                <button type="button" aria-pressed={onlyMatches} disabled={!matches.length} onClick={() => setOnlyMatches(!onlyMatches)} data-testid="search-only">
+                  Only matches
+                </button>
+              </div>
+            </>
+          )}
+        </div>
         <p className="fc-caption hint">{hint}</p>
         {editing && onCommentInstead && (
           <button
@@ -607,11 +726,11 @@ export function TranscriptPanel({ transcript, time, playing, canComment, range, 
 }
 
 /** One wording change in the text: struck-out and new words, or just the new words in the clean view. */
-function EditMark({ edit, clean }: { edit: PlacedEdit; clean: boolean }) {
+function EditMark({ edit, clean, hit }: { edit: PlacedEdit; clean: boolean; hit?: boolean }) {
   const title = edit.editable ? `Was: “${edit.original}”. Click to change it again.` : `Was: “${edit.original}”`;
   return (
     <span
-      className={cn("fc-tc", clean && "clean", edit.editable && "editable")}
+      className={cn("fc-tc", clean && "clean", edit.editable && "editable", hit && "hit")}
       data-from={edit.from}
       data-to={edit.to}
       data-editable={edit.editable ? "1" : undefined}

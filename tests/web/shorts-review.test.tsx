@@ -6,7 +6,7 @@ import { afterEach, describe, expect, it, vi } from "vitest";
 import { AgentLine, Handoff } from "@/components/review/dock";
 import { Player } from "@/components/review/player";
 import { TranscriptPanel } from "@/components/review/transcript";
-import { transcriptOutline } from "../../src/core/transcript";
+import { searchTranscript, transcriptOutline } from "../../src/core/transcript";
 import { ClipPickerPage } from "@/pages/clip-picker-page";
 import { PLATFORM_OVERLAYS } from "@/lib/platform-safe-areas";
 
@@ -182,3 +182,83 @@ describe("transcript navigation", () => {
     expect(el.querySelector("[data-testid=outline-toggle]")).toBeTruthy();
   });
 });
+
+describe("transcript search", () => {
+  const said = "So the model starts reasoning here. Reasoning takes time, and then the answer comes out. Nothing else to see";
+  const words = said.split(" ").map((text, i) => ({ text, start: i, end: i + 0.8 }));
+  // Paragraphs: words 0-5, 6-13, 14-end.
+  const transcript = { words, paragraphs: [0, 6, 14] };
+  const type = (input: HTMLInputElement, value: string) =>
+    act(async () => {
+      const set = Object.getOwnPropertyDescriptor(HTMLInputElement.prototype, "value")!.set!;
+      set.call(input, value);
+      input.dispatchEvent(new Event("input", { bubbles: true }));
+    });
+  const key = (el: Element, k: string, shiftKey = false) =>
+    act(async () => void el.dispatchEvent(new KeyboardEvent("keydown", { key: k, shiftKey, bubbles: true })));
+
+  it("finds matches ignoring case, across word breaks and inside words", () => {
+    expect(searchTranscript(words, "reasoning")).toEqual([{ from: 4, to: 4 }, { from: 6, to: 6 }]);
+    expect(searchTranscript(words, "  THE   answer ")).toEqual([{ from: 11, to: 12 }]);
+    expect(searchTranscript(words, "reason")).toHaveLength(2);
+    expect(searchTranscript(words, "zebra")).toEqual([]);
+    expect(searchTranscript(words, "   ")).toEqual([]);
+    expect(searchTranscript([], "x")).toEqual([]);
+  });
+
+  it("highlights matches, counts them, steps with Enter and Shift+Enter, narrows to matching paragraphs and clears with Esc", async () => {
+    const seeks: number[] = [];
+    const el = await mount(<TranscriptPanel transcript={transcript} time={0} playing={false} canComment={false} range={null} onSeek={(t) => seeks.push(t)} onRange={() => {}} />);
+    const input = el.querySelector<HTMLInputElement>("[data-testid=transcript-search]")!;
+    expect(el.querySelector("[data-testid=search-count]")).toBeNull();
+    await type(input, "Reasoning");
+    expect([...el.querySelectorAll(".hit")].map((h) => h.getAttribute("data-i"))).toEqual(["4", "6"]);
+    expect(el.querySelector("[data-testid=search-count]")!.textContent).toBe("1 of 2");
+    await act(async () => void (await new Promise((r) => requestAnimationFrame(r))));
+    expect(el.querySelector(".hit.cur")!.getAttribute("data-i")).toBe("4");
+    await key(input, "Enter");
+    expect(el.querySelector("[data-testid=search-count]")!.textContent).toBe("2 of 2");
+    expect(el.querySelector(".hit.cur")!.getAttribute("data-i")).toBe("6");
+    await key(input, "Enter");
+    expect(el.querySelector("[data-testid=search-count]")!.textContent).toBe("1 of 2");
+    await key(input, "Enter", true);
+    expect(el.querySelector("[data-testid=search-count]")!.textContent).toBe("2 of 2");
+
+    expect(el.querySelectorAll("p[data-p]")).toHaveLength(3);
+    await click(el.querySelector("[data-testid=search-only]"));
+    expect([...el.querySelectorAll("p[data-p]")].map((p) => p.getAttribute("data-p"))).toEqual(["0", "6"]);
+
+    // Clicking a matching word still seeks.
+    await click(el.querySelector("[data-i='6']"));
+    el.querySelector("[data-i='6']")!.dispatchEvent(new MouseEvent("mouseup", { bubbles: true }));
+    expect(seeks.at(-1)).toBe(6);
+
+    await key(input, "Escape");
+    expect(input.value).toBe("");
+    expect(el.querySelectorAll(".hit")).toHaveLength(0);
+    expect(el.querySelectorAll("p[data-p]")).toHaveLength(3);
+    expect(el.querySelector("[data-testid=search-count]")).toBeNull();
+  });
+
+  it("says when nothing matches, and the clear button resets", async () => {
+    const el = await mount(<TranscriptPanel transcript={transcript} time={0} playing={false} canComment={false} range={null} onSeek={() => {}} onRange={() => {}} />);
+    const input = el.querySelector<HTMLInputElement>("[data-testid=transcript-search]")!;
+    await type(input, "zebra");
+    expect(el.querySelector("[data-testid=search-count]")!.textContent).toBe("No matches");
+    expect(el.querySelector<HTMLButtonElement>("[data-testid=search-next]")!.disabled).toBe(true);
+    await click(el.querySelector("[data-testid=search-clear]"));
+    expect(input.value).toBe("");
+    expect(el.querySelector("[data-testid=search-clear]")).toBeNull();
+  });
+
+  it("stops following playback while a search is on, and pressing play doesn't bring it back", async () => {
+    const props = { transcript, canComment: false, range: null, onSeek: () => {}, onRange: () => {} };
+    const el = await mount(<TranscriptPanel {...props} time={2} playing={false} />);
+    expect(el.querySelector("[data-testid=follow-toggle]")).toBeNull();
+    await type(el.querySelector<HTMLInputElement>("[data-testid=transcript-search]")!, "answer");
+    expect(el.querySelector("[data-testid=follow-toggle]")).toBeTruthy();
+    await act(async () => root!.render(<TranscriptPanel {...props} time={3} playing />));
+    expect(el.querySelector("[data-testid=follow-toggle]")).toBeTruthy();
+  });
+});
+

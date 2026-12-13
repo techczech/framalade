@@ -359,3 +359,43 @@ export function transcriptOutline(t: Transcript, targetSeconds = 45): OutlineSec
   }
   return out;
 }
+
+/** One place a search phrase occurs: the first and last word it touches (word indexes, inclusive). */
+export interface TranscriptMatch {
+  from: number;
+  to: number;
+}
+
+/**
+ * Every place `query` occurs in the transcript, ignoring case. The words are searched as one running text, so a phrase
+ * matches across word breaks and part of a word matches too ("reason" finds "reasoning,"). Extra spaces in the query
+ * don't matter. Matches don't overlap.
+ */
+export function searchTranscript(words: TranscriptWord[], query: string): TranscriptMatch[] {
+  const q = query.replace(/\s+/g, " ").trim().toLowerCase();
+  if (!q) return [];
+  const starts: number[] = [];
+  let text = "";
+  for (let i = 0; i < words.length; i++) {
+    if (i) text += " ";
+    starts.push(text.length);
+    // Lower-casing per word keeps each word's length, so character positions still map back to words.
+    const w = words[i]!.text.toLowerCase();
+    text += w.length === words[i]!.text.length ? w : words[i]!.text;
+  }
+  const wordAt = (c: number) => {
+    let lo = 0;
+    let hi = starts.length - 1;
+    while (lo < hi) {
+      const mid = (lo + hi + 1) >> 1;
+      if (starts[mid]! <= c) lo = mid;
+      else hi = mid - 1;
+    }
+    return lo;
+  };
+  const out: TranscriptMatch[] = [];
+  for (let at = text.indexOf(q); at >= 0; at = text.indexOf(q, at + q.length)) {
+    out.push({ from: wordAt(at), to: wordAt(at + q.length - 1) });
+  }
+  return out;
+}

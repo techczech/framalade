@@ -6,7 +6,7 @@
       "command": "npx",
       "args": [
         "-y",
-        "framalade@0.1.0",
+        "framalade@0.2.0",
         "--stdio"
       ]
     }

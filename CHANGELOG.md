@@ -8,6 +8,7 @@
 - Transcript: clickable paragraph times, current paragraph marked, outline, optional frames.
 - Review page: captions under the video, larger transcript text, and the line being said kept in the middle of the panel, with a **Follow video** button after you scroll away.
 - Transcript search: a box at the top of the transcript highlights every match (case ignored, phrases match across words), shows "n of N", and Enter / Shift+Enter or the arrows step through them. **Only matches** narrows the text to the paragraphs that have one; Esc or × clears. While a search is on, playback doesn't scroll the panel; click a word to jump the video there.
+- Caption band: a slim strip that no longer makes the video smaller (the player keeps the size it has without captions; the page below scrolls a little further instead). Click it to pause and type over a word or two in place: Enter or clicking away saves it as a wording change, like editing in the transcript; Esc cancels. An × on the band hides captions; the captions button brings them back, and the choice is remembered.
 
 ## 0.8.0 (unreleased): cloud projects, voice and connecting by URL
 

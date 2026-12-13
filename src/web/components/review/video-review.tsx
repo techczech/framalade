@@ -1,5 +1,5 @@
 import { Captions, ChevronLeft, ChevronRight, Eraser, Maximize, MessageSquarePlus, Minimize, MousePointerClick, MoveHorizontal, Pause, PenLine, Play } from "lucide-react";
-import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject } from "react";
+import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject } from "react";
 import { toast } from "sonner";
 import { CaptionBand, useCaptionsOn } from "@/components/review/captions";
 import { FeedbackDock, type Anchor } from "@/components/review/dock";
@@ -119,6 +119,7 @@ export function VideoReview({
   const transcription = useTranscription(data, review.id, version);
   const [captionsOn, setCaptionsOn] = useCaptionsOn();
   const hasWords = Boolean(transcript?.words.length);
+  const stageRef = useRef<HTMLDivElement>(null);
   const adding = guest ? guest.adding : ownAdding;
 
   useEffect(() => {
@@ -220,6 +221,36 @@ export function VideoReview({
     ctrl.pause();
     seek(Math.max(0, Math.min(duration, ctrl.getTime() + frames / FPS)));
   };
+
+  // The caption band never costs the video any size: the player keeps the height it would have without the band, and
+  // the band takes its room from below (the page under the video scrolls a little further instead).
+  const bandShown = hasWords && captionsOn && !fullscreen;
+  const [keepH, setKeepH] = useState<number | undefined>(undefined);
+  const aspect = ctrl ? ctrl.width / ctrl.height : 16 / 9;
+  useLayoutEffect(() => {
+    const stage = stageRef.current;
+    if (!stage || !bandShown) return setKeepH(undefined);
+    const measure = () => {
+      const cs = getComputedStyle(stage);
+      const gap = parseFloat(cs.rowGap) || 0;
+      const inner = stage.clientHeight - parseFloat(cs.paddingTop) - parseFloat(cs.paddingBottom);
+      const width = stage.clientWidth - parseFloat(cs.paddingLeft) - parseFloat(cs.paddingRight);
+      let others = 0;
+      let count = 0;
+      for (const el of Array.from(stage.children)) {
+        if (!(el instanceof HTMLElement) || el.matches(".fc-captions") || getComputedStyle(el).position === "absolute") continue;
+        count++;
+        if (!el.matches(".fc-player")) others += el.getBoundingClientRect().height;
+      }
+      const avail = inner - others - gap * Math.max(0, count - 1);
+      setKeepH(Math.max(160, Math.round(Math.min(width / aspect, avail))));
+    };
+    measure();
+    const ro = new ResizeObserver(measure);
+    ro.observe(stage);
+    for (const el of Array.from(stage.children)) if (el instanceof HTMLElement && !el.matches(".fc-player, .fc-captions")) ro.observe(el);
+    return () => ro.disconnect();
+  }, [bandShown, aspect]);
 
   const togglePlay = () => {
     if (!ctrl) return;
@@ -589,7 +620,7 @@ export function VideoReview({
       <ReviewHeader r={r} role={role} subline={subline} shortcuts={shortcuts(Boolean(guest))} onPickVersion={pickVersion} onCompare={onCompare} actions={guest?.actions} />
       <div ref={watchRef} className={cn("fc-review", railed(side) && "railed", side.stacked && "stacked")} style={sideWidth.style}>
         {sideWidth.handle}
-        <div className="fc-stage" style={{ "--content-w": `${Math.max(frameWidth, 520)}px` } as CSSProperties}>
+        <div ref={stageRef} className="fc-stage" style={{ "--content-w": `${Math.max(frameWidth, 520)}px` } as CSSProperties}>
           <Player
             src={src}
             pins={pins}
@@ -598,7 +629,7 @@ export function VideoReview({
             selectedId={selectedId}
             showHint={isOpen && comments.length === 0 && anchor.kind === "time" && !playing && !drawOn}
             interactive={isOpen && !drawOn}
-            style={{ flex: "0 1 auto", width: "100%", aspectRatio: `${ctrl ? ctrl.width / ctrl.height : 16 / 9}`, minHeight: 160 }}
+            style={{ flex: "0 1 auto", width: "100%", aspectRatio: `${aspect}`, minHeight: bandShown && keepH ? keepH : 160 }}
             onController={handleController}
             onFrameClick={onFrameClick}
             onPinClick={selectById}
@@ -617,7 +648,17 @@ export function VideoReview({
               onStroke={(st) => setStrokes((all) => [...all, st].slice(0, MAX_STROKES))}
             />
           </Player>
-          {hasWords && captionsOn && <CaptionBand transcript={transcript!} time={time} />}
+          {hasWords && captionsOn && (
+            <CaptionBand
+              transcript={transcript!}
+              time={time}
+              comments={comments}
+              canEdit={isOpen}
+              onPause={() => ctrl?.pause()}
+              onWordEdit={guest ? undefined : addWordEdit}
+              onHide={() => setCaptionsOn(false)}
+            />
+          )}
           <div className="fc-transport">
             <div className="fc-controls">
               <button type="button" className="fc-play" aria-label={playing ? "Pause" : "Play"} onClick={togglePlay} disabled={!ctrl}>

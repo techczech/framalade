@@ -646,12 +646,19 @@ a { color: inherit; }
 /* Captions under the video, as on the advent calendar player: the line being said, the spoken word marked. Never
    drawn over the picture. The band is the letterbox colour in both themes, so it reads as part of the screen. */
 .fc-captions {
-  display: flex; flex-direction: column; justify-content: center;
-  block-size: calc(2lh + 12px); padding: 6px 12px; border-radius: 10px; overflow: hidden;
+  position: relative; display: flex; flex-direction: column; justify-content: center;
+  min-block-size: calc(1lh + 8px); max-block-size: calc(2lh + 8px); padding: 4px 34px; border-radius: 8px; overflow: hidden;
+  margin-top: calc(4px - var(--space-3));
   overflow-wrap: anywhere; text-align: center;
-  font: 500 20px/1.35 var(--font-sans);
+  font: 500 16px/1.35 var(--font-sans);
   background: #101820; color: #f5f1e8;
 }
+.fc-captions.editable { cursor: text; }
+.fc-captions.editing { max-block-size: none; overflow: visible; }
 .fc-caption-copy { margin-block: auto; }
 .fc-captions .is-reading { background: #5cc3b2; color: #0a1a17; border-radius: .15em; box-shadow: 0 0 0 .1em #5cc3b2; }
-@media (max-width: 640px) { .fc-captions { font-size: 17px; } }
+.fc-captions .changed { text-decoration: underline; text-decoration-color: #ffb347; text-underline-offset: .18em; }
+.fc-caption-edit { padding: 0 6px; border-radius: 5px; outline: 1.5px solid #5cc3b2; background: rgba(92, 195, 178, .12); white-space: pre-wrap; cursor: text; }
+.fc-captions-hide { position: absolute; top: 50%; right: 6px; translate: 0 -50%; display: inline-flex; align-items: center; justify-content: center; width: 22px; height: 22px; padding: 0; border: 0; border-radius: 999px; background: none; color: rgba(245, 241, 232, .55); cursor: pointer; }
+.fc-captions-hide:hover, .fc-captions-hide:focus-visible { background: rgba(245, 241, 232, .14); color: #f5f1e8; }
+@media (max-width: 640px) { .fc-captions { font-size: 15px; } }

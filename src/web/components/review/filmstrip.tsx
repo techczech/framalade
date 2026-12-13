@@ -224,6 +224,31 @@ function wordChips(words: TranscriptWord[], viewStart: number, span: number, wid
   return chips;
 }
 const MARKER_GAP = 21;
+/** Half the width of a two-digit marker: how far a marker's centre stays from either end of the strip. */
+const MARKER_EDGE = 12;
+
+/**
+ * Where each marker goes, given where its time falls (sorted, in px): at least one marker's width apart where there is
+ * room (closer when there are too many to fit), never past either end of the strip.
+ */
+export function spreadMarkers(xs: number[], width: number, gap = MARKER_GAP): number[] {
+  if (!xs.length || width <= 0) return xs;
+  const lo = Math.min(MARKER_EDGE, width / 2);
+  const hi = Math.max(lo, width - MARKER_EDGE);
+  const g = xs.length > 1 ? Math.min(gap, (hi - lo) / (xs.length - 1)) : gap;
+  const out: number[] = [];
+  let last = -Infinity;
+  for (const x of xs) {
+    last = Math.max(Math.min(Math.max(x, lo), hi), last + g);
+    out.push(last);
+  }
+  let limit = hi;
+  for (let i = out.length - 1; i >= 0; i--) {
+    if (out[i]! > limit) out[i] = limit;
+    limit = out[i]! - g;
+  }
+  return out;
+}
 /** How close (px) the pointer must be to a range edge or the playhead to grab it. */
 const GRAB = 8;
 /** Pointer travel (px) before a press counts as a drag rather than a click. */
@@ -404,15 +429,12 @@ export function Filmstrip({ duration, time, zoom, markers, range, selectedId, fr
   };
 
   // Markers closer than one marker's width are nudged right so each stays readable and clickable.
+  // Near either end they are pulled back inside, so none hangs past the strip.
   const nudge = new Map<string, number>();
-  let lastX = -Infinity;
   const shownMarks = timed.filter((m) => inView(m.time));
-  for (const m of [...shownMarks].sort((a, b) => a.time - b.time || a.index - b.index)) {
-    const x = rel(m.time) * stripWidth;
-    const placed = Math.max(x, lastX + MARKER_GAP);
-    nudge.set(m.id, placed - x);
-    lastX = placed;
-  }
+  const sortedMarks = [...shownMarks].sort((a, b) => a.time - b.time || a.index - b.index);
+  const markX = sortedMarks.map((m) => rel(m.time) * stripWidth);
+  spreadMarkers(markX, stripWidth).forEach((placed, k) => nudge.set(sortedMarks[k]!.id, placed - markX[k]!));
 
   // The overview bar under a zoomed strip: drag the window, or click to center it there.
   const barTime = (clientX: number) => {

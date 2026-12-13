@@ -47,8 +47,16 @@ export function wordIndexAt(words: TranscriptWord[], t: number) {
 
 const FILLER = /^(u+m+|u+h+|e+r+m+|h+m+|m+h*m+|a+h+)[,.!?…]*$/i;
 
-/** After the user scrolls the transcript, it stops following playback for this long. */
-const HOLD_SCROLL_MS = 4000;
+/** How long the transcript takes to glide to the line being said. */
+const GLIDE_MS = 320;
+
+/** The nearest ancestor that scrolls (the sidebar), or null when the page itself scrolls. */
+function scrollParent(el: HTMLElement): HTMLElement | null {
+  for (let p = el.parentElement; p && p !== document.body; p = p.parentElement) {
+    if (/(auto|scroll)/.test(getComputedStyle(p).overflowY)) return p;
+  }
+  return null;
+}
 
 const VIEW_KEY = "framalade.transcript.view";
 const FRAMES_KEY = "framalade.transcript.frames";
@@ -209,7 +217,11 @@ interface Editing {
 export function TranscriptPanel({ transcript, time, playing, canComment, range, onSeek, onRange, comments = [], onWordEdit, onCommentInstead, frameSource }: PanelProps) {
   const { words, paragraphs } = transcript;
   const rootRef = useRef<HTMLDivElement>(null);
-  const userScrolled = useRef(0);
+  const scrollerRef = useRef<HTMLElement | null>(null);
+  const glide = useRef(0);
+  // Follows playback, keeping the line being said in the middle of the panel. Scrolling by hand stops it; clicking a
+  // word, pressing play or Follow video starts it again.
+  const [following, setFollowing] = useState(true);
   const current = wordIndexAt(words, time);
   const speaking = current >= 0 && time < words[current].end + 0.3 ? current : -1;
   const canEdit = Boolean(onWordEdit) && canComment;
@@ -320,11 +332,82 @@ export function TranscriptPanel({ transcript, time, playing, canComment, range, 
     return () => el?.classList.remove("now");
   }, [nowPara, body]);
 
+  /** Glides the panel so `el` sits in its vertical middle. Unless forced, nothing moves while it is still on the middle line. */
+  const centre = (el: Element | null | undefined, force = false) => {
+    const box = scrollerRef.current;
+    if (!el || !box) return;
+    const outer = box.getBoundingClientRect();
+    const r = el.getBoundingClientRect();
+    const delta = r.top + r.height / 2 - (outer.top + outer.height / 2);
+    if (!force && Math.abs(delta) < Math.max(r.height, 20) * 0.75) return;
+    const from = box.scrollTop;
+    const to = Math.max(0, Math.min(box.scrollHeight - box.clientHeight, from + delta));
+    cancelAnimationFrame(glide.current);
+    if (Math.abs(to - from) < 1) return;
+    if (Math.abs(to - from) > box.clientHeight * 2 || matchMedia("(prefers-reduced-motion: reduce)").matches) {
+      box.scrollTop = to;
+      return;
+    }
+    const t0 = performance.now();
+    const tick = (now: number) => {
+      const k = Math.min(1, (now - t0) / GLIDE_MS);
+      box.scrollTop = from + (to - from) * (1 - (1 - k) ** 3);
+      if (k < 1) glide.current = requestAnimationFrame(tick);
+    };
+    glide.current = requestAnimationFrame(tick);
+  };
+
+  /** The element showing word i: the word itself, or the wording change that covers it. */
+  const elementFor = (i: number) => {
+    const root = rootRef.current;
+    if (!root) return null;
+    const own = root.querySelector(`[data-i="${i}"]`);
+    if (own) return own;
+    const e = edits.find((x) => x.from <= i && i <= x.to);
+    return e ? root.querySelector(`[data-from="${e.from}"]`) : null;
+  };
+
   const goTo = (section: { word: number; time: number }) => {
     onSeek(section.time);
-    userScrolled.current = 0;
-    rootRef.current?.querySelector(`[data-p="${section.word}"]`)?.scrollIntoView({ block: "start", behavior: "smooth" });
+    setFollowing(true);
+    centre(rootRef.current?.querySelector(`[data-p="${section.word}"]`), true);
   };
+
+  // Scrolling by hand (wheel, touch, the scrollbar, page keys) stops following.
+  useEffect(() => {
+    const root = rootRef.current;
+    const box = root ? scrollParent(root) : null;
+    scrollerRef.current = box;
+    if (!box) return;
+    const stop = () => {
+      cancelAnimationFrame(glide.current);
+      setFollowing(false);
+    };
+    const onPointer = (e: PointerEvent) => {
+      if (e.target === box) stop();
+    };
+    const onKey = (e: KeyboardEvent) => {
+      if (["PageUp", "PageDown", "Home", "End"].includes(e.key)) stop();
+    };
+    box.addEventListener("wheel", stop, { passive: true });
+    box.addEventListener("touchmove", stop, { passive: true });
+    box.addEventListener("pointerdown", onPointer);
+    box.addEventListener("keydown", onKey);
+    return () => {
+      cancelAnimationFrame(glide.current);
+      box.removeEventListener("wheel", stop);
+      box.removeEventListener("touchmove", stop);
+      box.removeEventListener("pointerdown", onPointer);
+      box.removeEventListener("keydown", onKey);
+    };
+  }, []);
+
+  // Pressing play follows again.
+  const wasPlaying = useRef(playing);
+  useEffect(() => {
+    if (playing && !wasPlaying.current) setFollowing(true);
+    wasPlaying.current = playing;
+  }, [playing]);
 
   useEffect(() => {
     const el = speaking >= 0 ? rootRef.current?.querySelector(`[data-i="${speaking}"]`) : null;
@@ -333,9 +416,10 @@ export function TranscriptPanel({ transcript, time, playing, canComment, range, 
   }, [speaking, body]);
 
   useEffect(() => {
-    if (!playing || editing || current < 0 || Date.now() - userScrolled.current < HOLD_SCROLL_MS) return;
-    rootRef.current?.querySelector(`[data-i="${current}"]`)?.scrollIntoView({ block: "center", behavior: "smooth" });
-  }, [current, playing, editing]);
+    if (!playing || !following || editing || current < 0) return;
+    centre(elementFor(current));
+    // eslint-disable-next-line react-hooks/exhaustive-deps -- centre and elementFor read refs and the current edits
+  }, [current, playing, following, editing, body]);
 
   /** The words from..to as they read now, with any wording changes inside applied. */
   const textNow = (from: number, to: number) => {
@@ -427,16 +511,16 @@ export function TranscriptPanel({ transcript, time, playing, canComment, range, 
     const mark = (e.target as Element).closest?.<HTMLElement>("[data-from]");
     if (mark && (!sel || sel.isCollapsed)) {
       const from = Number(mark.dataset.from);
+      setFollowing(true);
       onSeek(words[from]!.start);
       if (canEdit && mark.dataset.editable) startEditing(from, Number(mark.dataset.to));
       return;
     }
     const clicked = indexOf(e.target as Node, false);
-    if (clicked !== undefined && (!sel || sel.isCollapsed)) onSeek(words[clicked]!.start);
-  };
-
-  const hold = () => {
-    userScrolled.current = Date.now();
+    if (clicked !== undefined && (!sel || sel.isCollapsed)) {
+      setFollowing(true);
+      onSeek(words[clicked]!.start);
+    }
   };
 
   if (!words.length) {
@@ -456,7 +540,7 @@ export function TranscriptPanel({ transcript, time, playing, canComment, range, 
       : "Click a word to jump there.";
 
   return (
-    <div ref={rootRef} className="fc-transcript" onMouseUp={onMouseUp} onWheel={hold} onTouchMove={hold}>
+    <div ref={rootRef} className="fc-transcript" onMouseUp={onMouseUp}>
       <div className="fc-tc-bar">
         <p className="fc-caption hint">{hint}</p>
         {editing && onCommentInstead && (
@@ -470,6 +554,20 @@ export function TranscriptPanel({ transcript, time, playing, canComment, range, 
             }}
           >
             Comment instead
+          </button>
+        )}
+        {!following && current >= 0 && (
+          <button
+            type="button"
+            className="fc-btn outline sm fc-tc-follow"
+            title="Keep the words being said in the middle of the panel"
+            data-testid="follow-toggle"
+            onClick={() => {
+              setFollowing(true);
+              centre(elementFor(current), true);
+            }}
+          >
+            Follow video
           </button>
         )}
         <div className="fc-seg" role="group" aria-label="Navigate the script">

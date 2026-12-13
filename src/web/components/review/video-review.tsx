@@ -1,6 +1,7 @@
-import { ChevronLeft, ChevronRight, Eraser, Maximize, MessageSquarePlus, Minimize, MousePointerClick, MoveHorizontal, Pause, PenLine, Play } from "lucide-react";
+import { Captions, ChevronLeft, ChevronRight, Eraser, Maximize, MessageSquarePlus, Minimize, MousePointerClick, MoveHorizontal, Pause, PenLine, Play } from "lucide-react";
 import { useCallback, useEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject } from "react";
 import { toast } from "sonner";
+import { CaptionBand, useCaptionsOn } from "@/components/review/captions";
 import { FeedbackDock, type Anchor } from "@/components/review/dock";
 import { burnFrame, DrawLayer, MAX_STROKES, type Stroke } from "@/components/review/drawing";
 import { Filmstrip, useTimelineZoom, ZoomControls, type Marker } from "@/components/review/filmstrip";
@@ -116,6 +117,8 @@ export function VideoReview({
   const [sideTab, setSideTab] = useState<SidebarTab>("comments");
   const transcript = useTranscript(data, review.id, version);
   const transcription = useTranscription(data, review.id, version);
+  const [captionsOn, setCaptionsOn] = useCaptionsOn();
+  const hasWords = Boolean(transcript?.words.length);
   const adding = guest ? guest.adding : ownAdding;
 
   useEffect(() => {
@@ -614,6 +617,7 @@ export function VideoReview({
               onStroke={(st) => setStrokes((all) => [...all, st].slice(0, MAX_STROKES))}
             />
           </Player>
+          {hasWords && captionsOn && <CaptionBand transcript={transcript!} time={time} />}
           <div className="fc-transport">
             <div className="fc-controls">
               <button type="button" className="fc-play" aria-label={playing ? "Pause" : "Play"} onClick={togglePlay} disabled={!ctrl}>
@@ -632,6 +636,19 @@ export function VideoReview({
               >
                 {rate}×
               </button>
+              {hasWords && (
+                <button
+                  type="button"
+                  className={cn("fc-btn ghost icon sm round", captionsOn && "on")}
+                  aria-label="Captions"
+                  aria-pressed={captionsOn}
+                  title={captionsOn ? "Hide captions" : "Show captions"}
+                  onClick={() => setCaptionsOn(!captionsOn)}
+                  data-testid="captions-toggle"
+                >
+                  <Captions className="fc-i sm" />
+                </button>
+              )}
               <span className="fc-keys-hint" aria-hidden title="Press ? for every shortcut">
                 {transcript?.words.length ? (
                   <>

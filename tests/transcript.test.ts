@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest";
-import { diffWords, paragraphStarts, parseTranscript, wordsBetween } from "../src/core/transcript.ts";
+import { captionLines, diffWords, paragraphStarts, parseTranscript, wordsBetween } from "../src/core/transcript.ts";
 
 const texts = (content: string, name?: string) => parseTranscript(content, name).words.map((w) => w.text);
 
@@ -74,5 +74,40 @@ describe("diffWords", () => {
       { op: "ins", text: "each word" },
     ]);
     expect(diffWords("a b", "a b c")).toEqual([{ op: "same", text: "a b" }, { op: "ins", text: "c" }]);
+  });
+});
+
+describe("caption lines", () => {
+  it("keeps SRT and VTT cues as lines, and marks line-only timing", () => {
+    const srt = parseTranscript("1\n00:00:01,000 --> 00:00:03,000\nOkay, and the\n\n2\n00:00:04,000 --> 00:00:05,000\nlast step.\n", "a.srt");
+    expect(srt.lines).toEqual([0, 3]);
+    expect(srt.lineTimed).toBe(true);
+    expect(captionLines(srt)).toEqual([0, 3]);
+    const vtt = parseTranscript("WEBVTT\n\n00:00:00.000 --> 00:00:02.000\nhello<00:00:00.800><c> big</c><00:00:01.500><c> world</c>\n");
+    expect(vtt.lines).toEqual([0]);
+    expect(vtt.lineTimed).toBeUndefined();
+  });
+
+  it("groups word timings into short lines at sentences, pauses and length", () => {
+    const words = (spec: string) => {
+      let t = 0;
+      return spec.split(" ").map((text) => {
+        const pause = text.startsWith("|");
+        if (pause) t += 1;
+        const w = { text: text.replace("|", ""), start: t, end: t + 0.3 };
+        t += 0.3;
+        return w;
+      });
+    };
+    const t = { words: words("Snack is about reasoning models. Reasoning is |what people see"), paragraphs: [0] };
+    expect(captionLines(t)).toEqual([0, 5, 7]);
+    const long = { words: words("one two three four five six seven eight nine ten eleven twelve thirteen fourteen"), paragraphs: [0] };
+    const lines = captionLines(long);
+    expect(lines.length).toBeGreaterThan(1);
+    lines.forEach((from, i) => {
+      const text = long.words.slice(from, lines[i + 1] ?? long.words.length).map((w) => w.text).join(" ");
+      expect(text.length).toBeLessThanOrEqual(42);
+    });
+    expect(JSON.parse(JSON.stringify(parseTranscript(JSON.stringify([{ text: "hi", start: 0, end: 1 }]), "w.json")))).toEqual({ words: [{ text: "hi", start: 0, end: 1 }], paragraphs: [0] });
   });
 });

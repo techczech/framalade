@@ -1,0 +1,119 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Framalade: review the videos your coding agent makes</title>
+<meta name="description" content="Framalade is a small local app for reviewing videos made by a coding agent. Click the frame, select words in the transcript and rewrite them, and the agent gets every note over MCP. A fork of FrameJam by Moritz Kremb.">
+<meta property="og:title" content="Framalade">
+<meta property="og:description" content="Review the videos your coding agent makes: comment on the frame, edit words in the transcript, and the agent gets every note.">
+<meta property="og:image" content="https://techczech.github.io/framalade/assets/review.jpg">
+<link rel="icon" href="assets/favicon.svg" type="image/svg+xml">
+<style>
+  :root {
+    --bg: #f7f7f5; --surface: #ffffff; --text: #18181b; --text-2: #52525b; --border: #e4e4e7;
+    --accent: #ff9f1c; --accent-text: #b45309; --accent-soft: rgba(255, 159, 28, 0.12); --ink: #1a0e00;
+    --sans: ui-sans-serif, -apple-system, "Segoe UI", system-ui, sans-serif;
+    --mono: ui-monospace, "SF Mono", Menlo, monospace;
+  }
+  @media (prefers-color-scheme: dark) {
+    :root { --bg: #0c0c0d; --surface: #151517; --text: #f4f4f5; --text-2: #a1a1aa; --border: #27272a; --accent-text: #ffb347; }
+  }
+  * { box-sizing: border-box; }
+  body { margin: 0; background: var(--bg); color: var(--text); font: 400 18px/1.6 var(--sans); }
+  a { color: var(--accent-text); }
+  .wrap { max-width: 1080px; margin: 0 auto; padding: 0 24px; }
+  header { padding: 64px 0 32px; }
+  .brand { display: flex; align-items: center; gap: 12px; font: 700 20px/1 var(--sans); }
+  .brand img { width: 36px; height: 36px; }
+  h1 { font: 700 clamp(34px, 5vw, 54px)/1.1 var(--sans); letter-spacing: -0.02em; margin: 28px 0 16px; max-width: 18ch; }
+  .lede { font-size: 21px; color: var(--text-2); max-width: 46ch; margin: 0 0 28px; }
+  .cta { display: flex; flex-wrap: wrap; gap: 12px; align-items: center; }
+  .btn { display: inline-flex; align-items: center; gap: 8px; padding: 10px 18px; border-radius: 999px; font-weight: 600; text-decoration: none; }
+  .btn.primary { background: var(--accent); color: var(--ink); }
+  .btn.outline { box-shadow: inset 0 0 0 1px var(--border); color: var(--text); background: var(--surface); }
+  pre { margin: 0; padding: 14px 18px; border-radius: 12px; background: var(--surface); box-shadow: inset 0 0 0 1px var(--border); font: 500 15px/1.5 var(--mono); overflow-x: auto; }
+  figure { margin: 40px 0; }
+  figure img { display: block; width: 100%; height: auto; border-radius: 14px; box-shadow: 0 1px 0 var(--border), 0 12px 40px rgba(0,0,0,.12); }
+  figcaption { margin-top: 10px; font-size: 15px; color: var(--text-2); }
+  section { padding: 24px 0; }
+  h2 { font: 700 28px/1.2 var(--sans); margin: 0 0 16px; }
+  .grid { display: grid; grid-template-columns: repeat(auto-fit, minmax(280px, 1fr)); gap: 16px; }
+  .card { background: var(--surface); border-radius: 14px; padding: 20px 22px; box-shadow: inset 0 0 0 1px var(--border); }
+  .card h3 { margin: 0 0 6px; font: 650 18px/1.3 var(--sans); }
+  .card p { margin: 0; color: var(--text-2); font-size: 16px; }
+  ol.steps { padding-left: 22px; }
+  ol.steps li { margin: 6px 0; }
+  code { font: 500 0.9em var(--mono); background: var(--accent-soft); padding: 1px 5px; border-radius: 5px; }
+  .credit { border-left: 3px solid var(--accent); padding: 4px 0 4px 16px; color: var(--text-2); }
+  footer { padding: 40px 0 64px; color: var(--text-2); font-size: 15px; }
+</style>
+</head>
+<body>
+<div class="wrap">
+  <header>
+    <div class="brand"><img src="assets/favicon.svg" alt="">Framalade</div>
+    <h1>Review the videos your coding agent makes</h1>
+    <p class="lede">Click the frame, select words in the transcript and type over them, then press Finish review. Your agent gets every note, with its time and a picture of the frame, and makes the next version.</p>
+    <div class="cta">
+      <a class="btn primary" href="https://github.com/techczech/framalade">Source on GitHub</a>
+      <a class="btn outline" href="https://www.npmjs.com/package/framalade">npm package</a>
+    </div>
+  </header>
+
+  <figure>
+    <img src="assets/review.jpg" width="2000" height="1250" alt="The Framalade review page: the video with a caption band underneath, the timeline with numbered comments, and the transcript beside it with the paragraph being spoken marked.">
+    <figcaption>A review page: the video, captions under it, the timeline with the round's comments, and the transcript following the words being said.</figcaption>
+  </figure>
+
+  <section>
+    <h2>Install</h2>
+    <p>You need Node 22 or newer and ffmpeg (<code>brew install ffmpeg</code> on macOS). In a terminal:</p>
+    <pre>npx -y framalade install</pre>
+    <p>This sets up the plugin in Claude Code, ChatGPT (Codex) and Cursor where it finds them, and starts the app at <code>http://localhost:2440</code>. To start the app on its own later, run <code>npx -y framalade start</code>. Then ask your agent for a video, for example <em>“make a 7-second launch teaser with Framalade and open it for review”</em>.</p>
+    <p>Everything stays on your computer: projects are plain JSON files in <code>~/.framalade</code>, with no account and no upload.</p>
+  </section>
+
+  <section>
+    <h2>How it works with your agent</h2>
+    <p>Framalade talks to the agent over MCP (Model Context Protocol). The agent builds the video with whatever tool the project already uses (Hyperframes, Remotion, Motion Canvas, ffmpeg, a screen recording) and Framalade always reviews the rendered file.</p>
+    <ol class="steps">
+      <li>The agent renders a video and opens it as a project (<code>open_review</code>).</li>
+      <li>You comment on a spot in the frame, a range of the timeline or the whole video, or select words in the transcript and rewrite them.</li>
+      <li>You press <strong>Finish review</strong>. The agent gets every comment with its timestamp, a frame image with your pin drawn on it, and each wording change (<code>wait_for_feedback</code> or <code>get_feedback</code>).</li>
+      <li>The agent makes the next version (<code>add_version</code>) and the round repeats.</li>
+    </ol>
+  </section>
+
+  <section>
+    <h2>What you can do</h2>
+    <div class="grid">
+      <div class="card"><h3>Comment on the frame</h3><p>Pin a note to a spot in the picture, drag across a range of the timeline, or comment on the whole video.</p></div>
+      <div class="card"><h3>Edit the script while you watch</h3><p>Select words in the transcript and type over them. Changes show as tracked changes, or switch to Clean to read the new text.</p></div>
+      <div class="card"><h3>Captions under the video</h3><p>A caption band below the picture shows the line being said, with the current word marked.</p></div>
+      <div class="card"><h3>Transcript that follows the video</h3><p>The line being said stays in the middle of the panel. Scroll away to read, then press Follow video to catch up.</p></div>
+      <div class="card"><h3>Search the transcript</h3><p>Every match is highlighted, with a count. Step through them with Enter, or show only the paragraphs that match.</p></div>
+      <div class="card"><h3>Navigate long videos</h3><p>Clickable paragraph times, an outline of sections, and an optional still at the start of each paragraph.</p></div>
+      <div class="card"><h3>Phone view and clip picker</h3><p>Preview portrait videos in a phone frame with Shorts or LinkedIn outlines, and choose which proposed clips to build.</p></div>
+      <div class="card"><h3>Styles, playbooks and storyboards</h3><p>From FrameJam: 30 style presets, playbooks for kinds of video, and the same review loop on still panels.</p></div>
+    </div>
+  </section>
+
+  <figure>
+    <img src="assets/search-only.jpg" width="2000" height="1250" alt="Searching the transcript for “reasoning”: matches highlighted in amber, a count reading 8 of 44, up and down arrows, and Only matches switched on.">
+    <figcaption>Transcript search: 44 matches for “reasoning”, stepping through them with Only matches switched on.</figcaption>
+  </figure>
+
+  <section>
+    <h2>Credits</h2>
+    <p class="credit">Framalade is a fork of <a href="https://github.com/moritzkremb/framejam">FrameJam</a> by Moritz Kremb, released under the same MIT licence. Nearly all of it is his work; Framalade adds the transcript editing and navigation features above and switches off FrameJam’s hosted cloud services. For styles, playbooks, storyboards and the full list of MCP tools, <a href="https://www.framejam.ai/docs">FrameJam’s documentation</a> applies, with commands starting <code>framalade</code> instead of <code>framejam</code>.</p>
+    <p>The video in the screenshots is Day 14 of the <a href="https://advent.semanticmachines.fyi/">AI Vocabulary advent calendar</a>.</p>
+  </section>
+
+  <footer>
+    MIT licence · Copyright © 2026 Moritz Kremb, and © 2026 Dominik Lukeš for the changes ·
+    <a href="https://github.com/techczech/framalade">GitHub</a> · <a href="https://www.npmjs.com/package/framalade">npm</a> · <a href="https://github.com/techczech/framalade/issues">Report a problem</a>
+  </footer>
+</div>
+</body>
+</html>

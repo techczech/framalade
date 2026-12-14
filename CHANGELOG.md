@@ -1,6 +1,6 @@
 # Changelog
 
-## Unreleased
+## 0.2.0 (13 Dec 2026)
 
 - Phone view for portrait videos, with Shorts and LinkedIn interface outlines (provisional rectangles in `src/web/lib/platform-safe-areas.ts`).
 - Clip picker: `framalade clips`, `open_clip_picker`, `wait_for_clip_picks`, `get_clip_picks`, and the `/clips/<id>` page.

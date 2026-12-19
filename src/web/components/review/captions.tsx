@@ -93,6 +93,8 @@ interface BandProps {
   canEdit?: boolean;
   /** Hides the band (the captions button in the controls brings it back). */
   onHide?(): void;
+  /** Words new since the version compared in the Changes tab (word indexes), underlined. */
+  newWords?: Set<number>;
 }
 
 /**
@@ -100,7 +102,7 @@ interface BandProps {
  * only timed whole lines marks the line instead. Click it to pause and type over a word or two: Enter or clicking away
  * saves the change as a wording change, Esc cancels.
  */
-export function CaptionBand({ transcript, time, comments = [], onPause, onWordEdit, canEdit = false, onHide }: BandProps) {
+export function CaptionBand({ transcript, time, comments = [], onPause, onWordEdit, canEdit = false, onHide, newWords }: BandProps) {
   const { words } = transcript;
   const lines = useMemo(() => captionLines(transcript), [transcript]);
   const editable = canEdit && Boolean(onWordEdit);
@@ -158,7 +160,7 @@ export function CaptionBand({ transcript, time, comments = [], onPause, onWordEd
             {tokens.map((t, k) => (
               <span key={`${t.from}-${k}`}>
                 {k > 0 && " "}
-                <span className={cn(!transcript.lineTimed && spoken >= t.from && spoken <= t.to && "is-reading", t.edit && "changed")}>{t.text}</span>
+                <span className={cn(!transcript.lineTimed && spoken >= t.from && spoken <= t.to && "is-reading", t.edit && "changed", !t.edit && newWords?.has(t.from) && "vd-new")}>{t.text}</span>
               </span>
             ))}
           </div>

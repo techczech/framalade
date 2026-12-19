@@ -120,6 +120,13 @@ export type TranscriptionStatus =
   | { state: "queued" | "running"; progress?: number; downloading?: number }
   | { state: "failed"; error?: string };
 
+/** A note the agent posted with a version about something the words can't show (a picture, a re-take), at a time in that version. */
+export interface ChangeNote {
+  time: number;
+  end?: number;
+  text: string;
+}
+
 export interface ReviewVersion {
   number: number;
   videoPath?: string;
@@ -135,6 +142,8 @@ export interface ReviewVersion {
   note?: string;
   /** Handoff notes (H2.6): what changed, which comments it answers, how to continue the project. */
   notes?: string;
+  /** The agent's notes on changes the transcript can't show, at times in this version (the Changes tab lists them). */
+  changeNotes?: ChangeNote[];
   /** The project's source files for another agent to continue from. Cloud projects only. */
   source?: VersionSource;
   createdAt: string;

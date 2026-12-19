@@ -2,6 +2,8 @@ import { Captions, ChevronLeft, ChevronRight, Eraser, Maximize, MessageSquarePlu
 import { useCallback, useEffect, useLayoutEffect, useMemo, useRef, useState, type CSSProperties, type MutableRefObject } from "react";
 import { toast } from "sonner";
 import { CaptionBand, useCaptionsOn } from "@/components/review/captions";
+import { BeforeChip, ChangeJump, ChangesPanel, hasBefore, JUMP_LEAD, kindLabel, useVersionChanges } from "@/components/review/changes";
+import { changeFrom } from "../../../core/version-diff";
 import { FeedbackDock, type Anchor } from "@/components/review/dock";
 import { burnFrame, DrawLayer, MAX_STROKES, type Stroke } from "@/components/review/drawing";
 import { Filmstrip, useTimelineZoom, ZoomControls, type Marker } from "@/components/review/filmstrip";
@@ -40,6 +42,7 @@ const shortcuts = (guest: boolean): Shortcut[] => [
   ["Previous or next word (frame without a transcript)", ["←", "→"]],
   ["Previous or next frame", [SHIFT_KEY, "←", "→"]],
   ["Jump 1 second", ["⌥", "←", "→"]],
+  ...(guest ? [] : ([["Previous or next change", ["[", "]"]]] as Shortcut[])),
   ["Comment at this moment", ["C"]],
   ["Comment on the whole video", ["W"]],
   ["Add comment", ["↩"]],
@@ -95,7 +98,19 @@ export function VideoReview({
   const review = r.review!;
   const version = r.version!;
   const latest = r.latest!;
-  const { data, isOpen, load } = r;
+  const { data, load } = r;
+  // Changes since an earlier version (the owner's tab; guests and storyboards don't get it).
+  const changes = useVersionChanges(data, review, version, !guest);
+  const changeKey = `${version.number}:${changes.since}`;
+  /**
+   * Set while Play before shows an earlier version in the player: which one, and where to come back to. It belongs to
+   * one comparison (`key`), so another version or "since" ends it.
+   */
+  const [beforeState, setBeforeState] = useState<{ version: number; back: number; key: string } | null>(null);
+  const before = beforeState?.key === changeKey ? beforeState : null;
+  const setBefore = (b: { version: number; back: number } | null) => setBeforeState(b && { ...b, key: changeKey });
+  // Nothing can be commented while the player shows an earlier version: its times aren't this version's.
+  const isOpen = r.isOpen && !before;
   const [ctrl, setCtrl] = useState<MediaController | null>(null);
   const [time, setTime] = useState(0);
   const [playing, setPlaying] = useState(false);
@@ -115,7 +130,8 @@ export function VideoReview({
   const side = useSidebar(width, fullscreen);
   const sideWidth = useSideWidth(watchRef, !side.stacked && side.open && !side.overlay);
   const [sideTab, setSideTab] = useState<SidebarTab>("comments");
-  const transcript = useTranscript(data, review.id, version);
+  // While Play before shows an earlier version, its own words go with it (captions, timeline, transcript).
+  const transcript = useTranscript(data, review.id, before ? review.versions.find((v) => v.number === before.version) : version);
   const transcription = useTranscription(data, review.id, version);
   const [captionsOn, setCaptionsOn] = useCaptionsOn();
   const hasWords = Boolean(transcript?.words.length);
@@ -141,14 +157,23 @@ export function VideoReview({
     return () => cancelAnimationFrame(raf);
   }, [ctrl]);
 
+  /** Set when the player switches file (Play before and back): where the other file starts, and whether it plays. */
+  const playOnLoad = useRef(false);
+  const seekOnLoad = useRef<number | null>(null);
   const handleController = useCallback(
     (c: MediaController | null) => {
       setCtrl((prev) => {
         if (prev) resumeTime.current = prev.getTime();
         return c;
       });
-      if (c && resumeTime.current) c.seek(Math.min(resumeTime.current, c.duration));
+      const at = c ? (seekOnLoad.current ?? resumeTime.current) : 0;
+      if (c) seekOnLoad.current = null;
+      if (c && at) c.seek(Math.min(at, c.duration));
       c?.setRate(rateRef.current);
+      if (c && playOnLoad.current) {
+        playOnLoad.current = false;
+        c.play();
+      }
     },
     [resumeTime],
   );
@@ -167,7 +192,7 @@ export function VideoReview({
   const duration = ctrl?.duration || 0;
   const zoom = useTimelineZoom(duration);
 
-  const here = comments.filter((c) => isAt(c, time));
+  const here = before ? [] : comments.filter((c) => isAt(c, time));
   const pins: Pin[] = here
     .filter((c) => c.x !== undefined && c.y !== undefined)
     .map((c) => ({ id: c.id, index: indexOf.get(c.id)!, x: c.x!, y: c.y!, sent: c.status !== "draft", text: c.text, author: c.author }));
@@ -175,7 +200,7 @@ export function VideoReview({
     .filter((c) => c.x === undefined || c.y === undefined)
     .map((c) => ({ id: c.id, index: indexOf.get(c.id)!, sent: c.status !== "draft", text: c.text, author: c.author }));
   const shownStrokes = here.flatMap(drawingOf);
-  const markers: Marker[] = comments.map((c) => ({ id: c.id, index: indexOf.get(c.id)!, time: c.time, endTime: c.endTime, whole: c.wholeVideo, sent: c.status !== "draft" }));
+  const markers: Marker[] = before ? [] : comments.map((c) => ({ id: c.id, index: indexOf.get(c.id)!, time: c.time, endTime: c.endTime, whole: c.wholeVideo, sent: c.status !== "draft" }));
 
   const exitFullscreen = () => {
     if (document.fullscreenElement) void document.exitFullscreen().catch(() => {});
@@ -349,6 +374,7 @@ export function VideoReview({
   };
 
   const onText = (t: string) => {
+    if (before) backFromBefore();
     setText(t);
     if (t.trim() && !whole && anchor.kind === "time") stamp();
   };
@@ -462,6 +488,68 @@ export function VideoReview({
     onError: (message) => toast.error(message),
   });
 
+  const changeList = changes.result?.changes ?? [];
+  const [cur, setCur] = useState({ key: changeKey, i: -1 });
+  const curChange = cur.key === changeKey ? cur.i : -1;
+  const setCurChange = (i: number) => setCur({ key: changeKey, i });
+  /** Another "since" ends Play before: the watched version comes back where it was, paused. */
+  const pickSince = (n: number) => {
+    if (n === changes.since) return;
+    seekOnLoad.current = before ? before.back : null;
+    playOnLoad.current = false;
+    changes.setSince(n);
+  };
+  const newWords = useMemo(() => {
+    const set = new Set<number>();
+    for (const c of changes.result?.changes ?? []) for (const [a, b] of c.inserted ?? []) for (let j = a; j < b; j++) set.add(j);
+    return set;
+  }, [changes.result]);
+
+  /** Leaves Play before: the watched version again, where it was (or at `at`), playing only if `play`. */
+  const backFromBefore = (at?: number, play = false) => {
+    if (!before) return;
+    seekOnLoad.current = at ?? before.back;
+    playOnLoad.current = play;
+    setBefore(null);
+  };
+  /** Seeks the watched version to just before change `i`, keeping play or pause. */
+  const jumpToChange = (i: number) => {
+    const n = changeList.length;
+    if (!n) return;
+    const k = ((i % n) + n) % n;
+    setCurChange(k);
+    const t = Math.max(0, changeList[k]!.time - JUMP_LEAD);
+    if (before) backFromBefore(t, Boolean(ctrl?.isPlaying()));
+    else seek(t);
+    zoom.focus(t);
+  };
+  /** `[` `]` and the arrows: the next or previous change from where the playhead is now. */
+  const stepChange = (dir: 1 | -1) => {
+    if (!changeList.length) return;
+    const at = before ? before.back : (ctrl?.getTime() ?? time);
+    jumpToChange(changeFrom(changeList.map((c) => c.time), at, dir, JUMP_LEAD, before ? -1 : curChange));
+  };
+  /** Plays the earlier version at the change's old time, in the same player. */
+  const playBefore = (i: number) => {
+    const c = changeList[i];
+    if (!c || changes.since === undefined || c.oldTime === undefined) return;
+    setCurChange(i);
+    const at = Math.max(0, c.oldTime - JUMP_LEAD);
+    if (before?.version === changes.since && ctrl) {
+      // Already playing that version: the same file stays loaded, so seek it here rather than on a load that won't come.
+      seek(at);
+      ctrl.play();
+      return;
+    }
+    seekOnLoad.current = at;
+    playOnLoad.current = true;
+    setBefore({ version: changes.since, back: before?.back ?? (ctrl?.getTime() ?? time) });
+  };
+  const openChanges = () => {
+    setSideTab("changes");
+    showComments(side);
+  };
+
   // Keyboard shortcuts
   useEffect(() => {
     const onKey = (e: KeyboardEvent) => {
@@ -470,6 +558,12 @@ export function VideoReview({
       if (e.altKey && (e.key === "ArrowLeft" || e.key === "ArrowRight")) {
         e.preventDefault();
         step(e.key === "ArrowLeft" ? -FPS : FPS);
+        return;
+      }
+      // Before the Alt check: Czech and German keyboards type [ and ] with Option/AltGr.
+      if ((e.key === "[" || e.key === "]") && changeList.length) {
+        e.preventDefault();
+        stepChange(e.key === "]" ? 1 : -1);
         return;
       }
       if (e.altKey) return;
@@ -512,7 +606,7 @@ export function VideoReview({
     return () => window.removeEventListener("keydown", onKey);
   });
 
-  const src = data.videoUrl(review.id, version.number);
+  const src = data.videoUrl(review.id, before?.version ?? version.number);
   const draftCount = guest ? guest.draftCount : comments.filter((c) => c.status === "draft").length;
   const subline = [
     review.versions.length > 1 ? `Version ${version.number} of ${review.versions.length}` : `Version ${version.number}`,
@@ -524,6 +618,9 @@ export function VideoReview({
     .join(" · ");
 
   const pickVersion = (n: number) => {
+    seekOnLoad.current = null;
+    playOnLoad.current = false;
+    setBefore(null);
     resumeTime.current = 0;
     setSelectedId(null);
     reset();
@@ -617,7 +714,16 @@ export function VideoReview({
 
   return (
     <>
-      <ReviewHeader r={r} role={role} subline={subline} shortcuts={shortcuts(Boolean(guest))} onPickVersion={pickVersion} onCompare={onCompare} actions={guest?.actions} />
+      <ReviewHeader
+        r={r}
+        role={role}
+        subline={subline}
+        shortcuts={shortcuts(Boolean(guest))}
+        onPickVersion={pickVersion}
+        onCompare={onCompare}
+        onShowChanges={!guest && changes.since !== undefined && !version.panels?.length ? { since: changes.since, open: openChanges } : undefined}
+        actions={guest?.actions}
+      />
       <div ref={watchRef} className={cn("fc-review", railed(side) && "railed", side.stacked && "stacked")} style={sideWidth.style}>
         {sideWidth.handle}
         <div ref={stageRef} className="fc-stage" style={{ "--content-w": `${Math.max(frameWidth, 520)}px` } as CSSProperties}>
@@ -647,6 +753,7 @@ export function VideoReview({
               active={drawOn}
               onStroke={(st) => setStrokes((all) => [...all, st].slice(0, MAX_STROKES))}
             />
+            {before && <BeforeChip from={before.version} to={version.number} onBack={() => backFromBefore()} />}
           </Player>
           {hasWords && captionsOn && (
             <CaptionBand
@@ -657,6 +764,7 @@ export function VideoReview({
               onPause={() => ctrl?.pause()}
               onWordEdit={guest ? undefined : addWordEdit}
               onHide={() => setCaptionsOn(false)}
+              newWords={before ? undefined : newWords}
             />
           )}
           <div className="fc-transport">
@@ -689,6 +797,9 @@ export function VideoReview({
                 >
                   <Captions className="fc-i sm" />
                 </button>
+              )}
+              {changeList.length > 0 && changes.since !== undefined && (
+                <ChangeJump cur={curChange} count={changeList.length} since={changes.since} onStep={stepChange} onOpen={openChanges} />
               )}
               <span className="fc-keys-hint" aria-hidden title="Press ? for every shortcut">
                 {transcript?.words.length ? (
@@ -735,6 +846,11 @@ export function VideoReview({
               selectedId={selectedId}
               frameSource={version.videoPath ? src : undefined}
               words={transcript?.words}
+              changes={
+                changeList.length && !before
+                  ? { marks: changeList.map((c) => ({ kind: c.kind, time: c.time, end: c.end, label: kindLabel(c.kind) })), cur: curChange, onJump: jumpToChange }
+                  : undefined
+              }
               canSelectRange={isOpen}
               wholeActive={isOpen && whole}
               onSeek={seek}
@@ -784,6 +900,26 @@ export function VideoReview({
               transcription ? <TranscriptionState transcription={transcription} /> : version?.transcript && <div className="fc-transcript" />
             )
           }
+          changes={
+            !guest && !version.panels?.length ? (
+              <ChangesPanel
+                review={review}
+                version={version}
+                changes={changes}
+                onSince={pickSince}
+                cur={curChange}
+                onJump={jumpToChange}
+                onStep={stepChange}
+                onPlayBefore={(i) => hasBefore(changeList[i]!) && playBefore(i)}
+                onSeek={(t) => {
+                  if (before) backFromBefore(t);
+                  else seek(t);
+                  zoom.focus(t);
+                }}
+              />
+            ) : undefined
+          }
+          changesCount={changeList.length}
           notes={hasHandoff(version) ? <VersionNotes data={guest ? undefined : data} reviewId={review.id} version={version} /> : undefined}
           tab={sideTab}
           onTab={setSideTab}

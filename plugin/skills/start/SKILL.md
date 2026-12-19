@@ -7,7 +7,7 @@ metadata:
 
 # Framalade: styles, playbooks + one-click video and storyboard review
 
-Skill version: 8
+Skill version: 9
 
 Framalade runs next to your chat at http://localhost:2440. It gives you three things the chat is bad at:
 **choosing a style** (a structured `style.json` that describes a look, plus an example video), **following a playbook**
@@ -144,6 +144,10 @@ guessed, like the footage for an edit. Useful shortcuts when the request is shor
    `[Open v2 in Framalade](http://localhost:2440/review/rev_…)`, with the same one-line summary.
    Each version is one round: the user's "Finish review" locked the previous version, and the new one starts with no
    comments. If you couldn't address a comment, say why in chat and in the note.
+   The user's Changes tab finds word edits from the transcripts on its own. For what the words don't show (a picture
+   changed, a line re-recorded or re-pronounced, a timing-only edit) pass `changes: [{ time, text }]`, one sentence
+   each, at its time in the new version. `get_changes({ reviewId })` returns the same list, with the user's comments
+   placed at the change that answers them: comments under `unmatched` are the ones to double-check.
    **Keep rounds fast:** re-render only what changed and reuse the rest.
 8. Go back to step 5.
 

@@ -1,4 +1,4 @@
-import { ChevronDown, ChevronLeft, ChevronRight, Clock, Columns2, Copy, Download, Keyboard, Loader2, MessageSquare, X } from "lucide-react";
+import { ChevronDown, ChevronLeft, ChevronRight, Clock, Columns2, Copy, Download, FileDiff, Keyboard, Loader2, MessageSquare, X } from "lucide-react";
 import { Popover } from "radix-ui";
 import { useEffect, useState, type CSSProperties, type PointerEvent as ReactPointerEvent, type ReactNode, type RefObject } from "react";
 import { toast } from "sonner";
@@ -145,7 +145,7 @@ export function showComments(side: SidebarState) {
 }
 
 export type SidebarState = ReturnType<typeof useSidebar>;
-export type SidebarTab = "comments" | "transcript" | "notes";
+export type SidebarTab = "comments" | "transcript" | "changes" | "notes";
 
 /** A label and the keys that trigger it, shown one key per chip. */
 export type Shortcut = [label: string, keys: string[]];
@@ -293,6 +293,7 @@ export function ReviewHeader({
   shortcuts,
   onPickVersion,
   onCompare,
+  onShowChanges,
   actions,
 }: {
   r: ReviewState;
@@ -301,6 +302,8 @@ export function ReviewHeader({
   shortcuts: Shortcut[];
   onPickVersion(n: number): void;
   onCompare?: () => void;
+  /** "Show changes since vN" in the version menu; `since` names the version. */
+  onShowChanges?: { since: number; open(): void };
   actions?: ReactNode;
 }) {
   const { review, version, latest } = r;
@@ -347,6 +350,11 @@ export function ReviewHeader({
         <MenuLabel>Version</MenuLabel>
         {versions}
         <MenuSeparator />
+        {onShowChanges && (
+          <MenuItem icon={<FileDiff className="fc-i sm" />} onSelect={onShowChanges.open}>
+            Show changes since v{onShowChanges.since}
+          </MenuItem>
+        )}
         {onCompare && (
           <MenuItem icon={<Columns2 className="fc-i sm" />} onSelect={onCompare}>
             Compare versions
@@ -454,6 +462,8 @@ export function ReviewSidebar({
   label,
   footer,
   transcript,
+  changes,
+  changesCount,
   notes,
   tab = "comments",
   onTab,
@@ -477,6 +487,9 @@ export function ReviewSidebar({
   before?: ReactNode;
   /** With a transcript the sidebar has two tabs: comments and the transcript. */
   transcript?: ReactNode;
+  /** The Changes tab: what changed since an earlier version, for a version after the first. */
+  changes?: ReactNode;
+  changesCount?: number;
   /** The Notes tab: handoff notes and source files, for a version that has them. */
   notes?: ReactNode;
   tab?: SidebarTab;
@@ -489,17 +502,23 @@ export function ReviewSidebar({
   const count = comments.length > 0 && <span className={cn("fc-count", r.isOpen ? "draft" : "sent")}>{comments.length}</span>;
   const showTranscript = Boolean(transcript) && tab === "transcript";
   const showNotes = Boolean(notes) && tab === "notes";
+  const showChanges = Boolean(changes) && tab === "changes";
   return (
-    <aside className={cn("fc-side", side.overlay && "overlay", side.stacked && "stacked")} aria-label={showTranscript ? "Transcript" : showNotes ? "Notes" : "Comments"}>
+    <aside className={cn("fc-side", side.overlay && "overlay", side.stacked && "stacked")} aria-label={showTranscript ? "Transcript" : showNotes ? "Notes" : showChanges ? "Changes" : "Comments"}>
       <div className="fc-side-h">
-        {transcript || notes ? (
+        {transcript || notes || changes ? (
           <div className="fc-tabs" role="tablist">
-            <button type="button" role="tab" aria-selected={!showTranscript && !showNotes} onClick={() => onTab?.("comments")}>
+            <button type="button" role="tab" aria-selected={!showTranscript && !showNotes && !showChanges} onClick={() => onTab?.("comments")}>
               Comments {count}
             </button>
             {transcript && (
               <button type="button" role="tab" aria-selected={showTranscript} onClick={() => onTab?.("transcript")}>
                 Transcript
+              </button>
+            )}
+            {changes && (
+              <button type="button" role="tab" aria-selected={showChanges} onClick={() => onTab?.("changes")} data-testid="changes-tab">
+                Changes {changesCount ? <span className="vd-cnt">{changesCount}</span> : null}
               </button>
             )}
             {notes && (
@@ -524,6 +543,8 @@ export function ReviewSidebar({
       <div className="fc-side-body">
         {showTranscript ? (
           transcript
+        ) : showChanges ? (
+          changes
         ) : showNotes ? (
           notes
         ) : (

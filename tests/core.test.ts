@@ -21,6 +21,7 @@ const TOOLS = [
   "resolve_comments",
   "add_version",
   "get_version",
+  "get_changes",
   "list_presets",
   "get_preset",
   "get_selected_preset",

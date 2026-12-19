@@ -27,6 +27,7 @@ describe("tool registry", () => {
     expect(tools.map((t) => t.name).sort()).toEqual(
       [
         "add_version",
+        "get_changes",
         "get_clip_picks",
         "get_feedback",
         "get_playbook",
@@ -364,6 +365,39 @@ describe("list_reviews", () => {
     fx.store.submit(reviewId);
     const sent = parse(await mcp.call("list_reviews"));
     expect(sent.reviews[0].state).toBe("sent_not_delivered");
+  });
+});
+
+describe("get_changes", () => {
+  it("lists word changes and the agent's change notes, with the user's comment placed at its change", async () => {
+    const srt = (body: string) => {
+      const file = path.join(fx.root, `t${Math.random().toString(36).slice(2)}.srt`);
+      fs.writeFileSync(file, body);
+      return file;
+    };
+    const { reviewId } = await open({ transcriptPath: srt("1\n00:00:00,000 --> 00:00:02,000\nWelcome to the launch.\n\n2\n00:00:03,000 --> 00:00:04,000\nShip it.\n") });
+    fx.store.addComment(reviewId, { time: 3.2, text: "Say it louder" });
+    fx.store.submit(reviewId);
+    expect(parse(await mcp.call("get_changes", { reviewId })).status).toBe("first_version");
+    await mcp.call("add_version", {
+      reviewId,
+      videoPath: fx.video,
+      transcriptPath: srt("1\n00:00:00,000 --> 00:00:02,000\nWelcome to the launch.\n\n2\n00:00:03,000 --> 00:00:05,000\nShip it today, team.\n"),
+      changes: [{ time: 0.5, text: "Logo recoloured." }],
+    });
+    expect(fx.store.getReview(reviewId).versions[1]!.changeNotes).toEqual([{ time: 0.5, text: "Logo recoloured." }]);
+    const res = parse(await mcp.call("get_changes", { reviewId }));
+    expect(res.since).toBe(1);
+    expect(res.changes.map((c: { kind: string }) => c.kind)).toEqual(["picture", "added"]);
+    expect(res.changes[1].comments[0].text).toBe("Say it louder");
+    expect(res.unmatched).toEqual([]);
+  });
+
+  it("keeps change notes passed when open_review re-opens the same render", async () => {
+    const { reviewId } = await open();
+    const again = parse(await mcp.call("open_review", { title: "Launch teaser", videoPath: fx.video, changes: [{ time: 2, text: "Sky darker." }] }));
+    expect(again.created).toBe(false);
+    expect(fx.store.getReview(reviewId).versions.at(-1)!.changeNotes).toEqual([{ time: 2, text: "Sky darker." }]);
   });
 });
 

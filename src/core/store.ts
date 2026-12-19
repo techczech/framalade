@@ -1,5 +1,6 @@
 import type {
   AgentInfo,
+  ChangeNote,
   CommentKind,
   FeedbackBatch,
   LoadedPlaybook,
@@ -43,6 +44,8 @@ export interface MediaInput {
   transcriptPath?: string;
   /** Handoff notes for the version: what changed, which comments it answers, how to continue (markdown). */
   notes?: string;
+  /** Changes the words don't show (pictures, re-takes), at times in this version. Local projects keep them. */
+  changes?: ChangeNote[];
   /** The project folder (packed for you) or a zip of it, for another agent to continue from. Cloud projects only. */
   source?: string;
 }

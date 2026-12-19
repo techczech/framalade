@@ -156,6 +156,8 @@ interface FilmstripProps {
   frameSource?: string;
   /** Spoken words, shown in a lane under the strip. */
   words?: TranscriptWord[];
+  /** Changes since an earlier version, marked in a thin lane under the strip; clicking one jumps to it. */
+  changes?: { marks: { kind: string; time: number; end: number; label: string }[]; cur: number; onJump(i: number): void };
   /** Dragging across the strip picks a range (only while the version is open). */
   canSelectRange: boolean;
   /** The comment box is set to "Whole video". */
@@ -280,7 +282,7 @@ const ZONE_CURSOR: Record<Zone, string> = { start: "ew-resize", end: "ew-resize"
  * Zoomed in, it shows `zoom.start` to `zoom.start + zoom.span`: horizontal scrolling and the bar underneath pan,
  * and the view follows the playhead.
  */
-export function Filmstrip({ duration, time, zoom, markers, range, selectedId, frameSource, words, canSelectRange, wholeActive, onSeek, onScrubStart, onRange, onClearRange, onSelect }: FilmstripProps) {
+export function Filmstrip({ duration, time, zoom, markers, range, selectedId, frameSource, words, changes, canSelectRange, wholeActive, onSeek, onScrubStart, onRange, onClearRange, onSelect }: FilmstripProps) {
   const timed = markers.filter((m) => !m.whole);
   const whole = markers.filter((m) => m.whole);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -466,7 +468,7 @@ export function Filmstrip({ duration, time, zoom, markers, range, selectedId, fr
   };
 
   return (
-    <div ref={rootRef} className={cn("fc-timeline", words?.length && "has-words")} style={{ userSelect: "none" }}>
+    <div ref={rootRef} className={cn("fc-timeline", words?.length && "has-words", changes && "has-lane")} style={{ userSelect: "none" }}>
       <div
         ref={stripRef}
         className={cn("fc-strip", zoomed && "zoomed")}
@@ -492,6 +494,27 @@ export function Filmstrip({ duration, time, zoom, markers, range, selectedId, fr
         )}
         {!shownRange && (wholeActive || whole.some((m) => m.id === selectedId)) && <div className="fc-whole-outline" />}
       </div>
+      {changes && (
+        <div className="vd-lane" aria-label="Changes on the timeline" data-testid="change-lane">
+          {changes.marks.map((m, i) => {
+            const point = m.kind === "cut" || m.kind === "picture" || m.end <= m.time;
+            const box = point ? (inView(m.time) ? { style: { left: pct(m.time) } } : null) : clip(m.time, m.end);
+            return (
+              box && (
+                <button
+                  key={i}
+                  type="button"
+                  className={cn("b", m.kind === "cut" && "cut", m.kind === "picture" && "note", i === changes.cur && "cur")}
+                  title={`${m.label} at ${formatTime(m.time, false)}`}
+                  aria-label={`${m.label} at ${formatTime(m.time, false)}`}
+                  style={box.style}
+                  onClick={() => changes.onJump(i)}
+                />
+              )
+            );
+          })}
+        </div>
+      )}
       {words?.length ? (
         <div
           className="fc-words"

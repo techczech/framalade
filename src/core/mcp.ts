@@ -2,12 +2,13 @@ import { McpServer } from "@modelcontextprotocol/sdk/server/mcp.js";
 import type { CallToolResult } from "@modelcontextprotocol/sdk/types.js";
 import { z } from "zod";
 import type { FeedbackBatch, Review, ReviewComment, ReviewVersion } from "./types.ts";
-import { GUEST_SENT_NOTE, GUEST_WAKE_NOTE, feedbackPrompt, guestCommentsPrompt, latestComments, parseProjectRef, reviewUrl, toAgentComment, versionComments } from "./feedback.ts";
+import { GUEST_SENT_NOTE, GUEST_WAKE_NOTE, feedbackPrompt, formatTime, guestCommentsPrompt, latestComments, parseProjectRef, reviewUrl, toAgentComment, versionComments } from "./feedback.ts";
 import { costBadge, playbookUpdateNotice, projectLabel, stylesSentence } from "./playbooks.ts";
 import type { ShareHooks, ShareLinkSummary } from "./share.ts";
 import { checkWebhookUrl } from "./webhook.ts";
 import { LISTEN_HEARTBEAT_MS, PICK_HEARTBEAT_MS, type Store } from "./store.ts";
 import { TRANSCRIPT_FORMATS } from "./transcript.ts";
+import { compareReviewVersions, defaultSince, type PlacedComment } from "./version-diff.ts";
 import { decodeWaitCursor, encodeWaitCursor } from "./wait-cursor.ts";
 
 /** What the MCP tools need: a store and the base URL of the Framalade UI. */
@@ -115,6 +116,20 @@ const transcriptPathSchema = z
   .optional()
   .describe(
     `Videos with speech: absolute path to a transcript of this render, ${TRANSCRIPT_FORMATS}. The user reads it under the timeline and can comment on words; comments then quote what was said. Pass a new one with each render whose timing changed`,
+  );
+
+const changesSchema = z
+  .array(
+    z.object({
+      time: z.number().min(0).describe("Seconds into this version"),
+      end: z.number().min(0).optional().describe("Where the change ends, in seconds"),
+      text: z.string().max(500).describe("One sentence: what changed here"),
+    }),
+  )
+  .max(100)
+  .optional()
+  .describe(
+    "Changes the words don't show, one sentence each at their time in this version: pictures, re-takes or pronunciation fixes, timing-only edits. Word edits are found from the transcripts on their own and need no note. The user sees these in the Changes tab",
   );
 
 const DONE_NOTE = " If the comments only say it's done or approved, don't make another version: confirm with the user and stop waiting.";
@@ -317,6 +332,7 @@ export function createMcpServer(ctx: CoreContext): McpServer {
         reviewId: z.string().optional().describe("Force adding a version to this existing review"),
         note: z.string().optional().describe("What changed in this version"),
         notes: notesSchema,
+        changes: changesSchema,
         source: sourceSchema,
         playbookId: z.string().optional().describe("The playbook picked for this video, so later versions and new chats keep it"),
         styleId: z.string().optional().describe("The style picked for this video, so later versions and new chats keep it"),
@@ -651,6 +667,7 @@ export function createMcpServer(ctx: CoreContext): McpServer {
         transcriptPath: transcriptPathSchema,
         note: z.string().optional().describe("What changed, in one line"),
         notes: notesSchema,
+        changes: changesSchema,
         source: sourceSchema,
         ...(ctx.share ? {
           share: z.boolean().optional().describe("Also put this version on the project's share link, so the client sees it (needs `framalade login`)"),
@@ -661,10 +678,10 @@ export function createMcpServer(ctx: CoreContext): McpServer {
         } : {}),
       },
     },
-    async ({ reviewId: ref, videoPath, panels, panelsDir, transcriptPath, note, notes, source, share, unaddressed }) => {
+    async ({ reviewId: ref, videoPath, panels, panelsDir, transcriptPath, note, notes, changes, source, share, unaddressed }) => {
       try {
         const reviewId = parseProjectRef(ref).reviewId;
-        const review = await store.addVersion(reviewId, { videoPath, panels, panelsDir, transcriptPath, note, notes, source });
+        const review = await store.addVersion(reviewId, { videoPath, panels, panelsDir, transcriptPath, note, notes, changes, source });
         const v = review.versions.at(-1)!;
         const fixed = await resolveGuestFixes(reviewId, unaddressed, note);
         const shared = await shareFields(reviewId, v.number, share);
@@ -746,6 +763,63 @@ export function createMcpServer(ctx: CoreContext): McpServer {
     },
   );
 
+
+  server.registerTool(
+    "get_changes",
+    {
+      title: "See what changed between two versions",
+      description:
+        "Returns the list the user sees in the Changes tab: what changed between two versions of a video (words added, cut or reworded, passages re-voiced, and your change notes), each at its time in the newer version, with the user's comments from the older versions placed at the change that answers them. " +
+        "Comments under `unmatched` sit where the words didn't change: check you handled each (a picture change needs a change note). " +
+        "reviewId takes a project id or link. version defaults to the latest; since defaults to the last version the user reviewed.",
+      inputSchema: {
+        reviewId: z.string().describe("The project id, or the project link"),
+        version: z.number().int().min(1).optional().describe("The newer version (default: the one in the link, else the latest)"),
+        since: z.number().int().min(1).optional().describe("The older version (default: the last one the user reviewed)"),
+      },
+    },
+    async ({ reviewId: ref, version, since }) => {
+      try {
+        const parsed = parseProjectRef(ref);
+        const review = await store.getReview(parsed.reviewId);
+        const latest = review.versions.at(-1)!;
+        const to = version ?? parsed.version ?? latest.number;
+        const toVersion = review.versions.find((x) => x.number === to);
+        if (!toVersion) return errorResult(new Error(`${review.title} has no version ${to}. It has versions 1 to ${latest.number}.`));
+        if (toVersion.panels?.length) return errorResult(new Error("get_changes compares videos; this version is a storyboard."));
+        const from = since ?? defaultSince(review, to);
+        if (from === undefined) return { content: [json({ reviewId: review.id, version: to, status: "first_version", next: "There is nothing to compare: this is the first version." })] };
+        if (from >= to || !review.versions.some((x) => x.number === from)) return errorResult(new Error(`since must be an earlier version than ${to}.`));
+        const byNumber = new Map(review.versions.map((x) => [x.number, x]));
+        const result = await compareReviewVersions(review, from, to, async (n) => (await store.transcriptFor(review.id, byNumber.get(n)!))?.words);
+        const comment = (c: PlacedComment) => ({ id: c.id, version: c.version, ...(c.wholeVideo ? { wholeVideo: true } : { at: formatTime(c.time), placedAt: formatTime(c.mapped ?? c.time) }), text: c.text });
+        return {
+          content: [
+            json({
+              reviewId: review.id,
+              version: to,
+              since: from,
+              wordsCompared: result.wordsReady,
+              lengthChange: result.shift,
+              changes: result.changes.map((c) => ({
+                kind: c.kind,
+                at: formatTime(c.time),
+                ...(c.end > c.time ? { to: formatTime(c.end) } : {}),
+                ...(c.oldTime !== undefined ? { wasAt: formatTime(c.oldTime) } : {}),
+                ...(c.parts.length ? { words: c.parts } : {}),
+                ...(c.notes.length ? { notes: c.notes.map((n) => ({ version: n.version, at: formatTime(n.time), text: n.text })) } : {}),
+                ...(c.comments.length ? { comments: c.comments.map(comment) } : {}),
+              })),
+              unmatched: result.loose.map(comment),
+              ...(result.wordsReady ? {} : { why: "One of the versions has no transcript yet, so only change notes are listed." }),
+            }),
+          ],
+        };
+      } catch (err) {
+        return errorResult(err);
+      }
+    },
+  );
   if (ctx.share) {
     server.registerTool(
       "share_project",

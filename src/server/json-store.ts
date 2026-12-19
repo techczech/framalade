@@ -1,7 +1,7 @@
 import { createHash, randomBytes } from "node:crypto";
 import fs from "node:fs";
 import path from "node:path";
-import type { FeedbackBatch, PickKind, Review, ReviewComment, ReviewVersion, VideoPick, WordEdit } from "../core/types.ts";
+import type { ChangeNote, FeedbackBatch, PickKind, Review, ReviewComment, ReviewVersion, VideoPick, WordEdit } from "../core/types.ts";
 import type { Transcript } from "../core/transcript.ts";
 import { safeJoin } from "./files.ts";
 import { type CatalogConfig, type CatalogSnapshot, catalogConfig, readSnapshot } from "./catalog.ts";
@@ -72,6 +72,15 @@ function readJson<T>(file: string): T | undefined {
  * JSON-file store. Every call re-reads from disk so several Framalade processes
  * (e.g. one stdio MCP server per harness plus the web server) stay consistent.
  */
+/** Keeps an agent's change notes that have a time and some text, in time order. */
+function changeNotes(changes: ChangeNote[] | undefined): { changeNotes?: ChangeNote[] } {
+  const kept = (changes ?? [])
+    .filter((c) => Number.isFinite(c.time) && c.time >= 0 && c.text?.trim())
+    .map((c) => ({ time: c.time, ...(Number.isFinite(c.end) && c.end! > c.time ? { end: c.end } : {}), text: c.text.trim().slice(0, 500) }))
+    .sort((a, b) => a.time - b.time);
+  return kept.length ? { changeNotes: kept } : {};
+}
+
 const MAX_WORD_EDIT = 4000;
 
 /** Keeps a wording change only when it has the original words and actually changes them. */
@@ -193,19 +202,23 @@ export class JsonStore implements Store {
         panelsKey(latest.panels) === panelsKey(media.panels) &&
         !latest.sentAt;
       if (unchanged && latest) {
-        // Re-opening with identical media is idempotent until feedback has been sent on it.
-        if (!transcript) return { review: existing, version: latest, created: false };
-        const review = this.setTranscript(existing.id, latest.number, transcript.transcript, transcript.sourcePath);
+        // Re-opening with identical media is idempotent until feedback has been sent on it; new change notes and a
+        // new transcript still land on that version.
+        const notes = changeNotes(input.changes).changeNotes;
+        if (!transcript && !notes) return { review: existing, version: latest, created: false };
+        let review = existing;
+        if (notes) review = this.update(existing.id, (r) => void (r.versions.find((v) => v.number === latest.number)!.changeNotes = notes));
+        if (transcript) review = this.setTranscript(existing.id, latest.number, transcript.transcript, transcript.sourcePath);
         return { review, version: review.versions.at(-1)!, created: false };
       }
-      const review = this.addResolvedVersion(existing.id, media, input.note, transcript, input.notes);
+      const review = this.addResolvedVersion(existing.id, media, input.note, transcript, input.notes, input.changes);
       if (input.title && input.title !== review.title) {
         review.title = input.title;
         this.save(review);
       }
       return { review, version: review.versions.at(-1)!, created: false };
     }
-    const version: ReviewVersion = { number: 1, ...media, note: input.note, notes: input.notes?.trim() || undefined, createdAt: now() };
+    const version: ReviewVersion = { number: 1, ...media, note: input.note, notes: input.notes?.trim() || undefined, ...changeNotes(input.changes), createdAt: now() };
     const id = newId("rev");
     this.snapshotVideo(id, version);
     this.snapshotPanels(id, version);
@@ -242,10 +255,17 @@ export class JsonStore implements Store {
     } else {
       media = resolveMedia(input);
     }
-    return this.addResolvedVersion(reviewId, media, input.note, loadTranscript(input.transcriptPath, media), input.notes);
+    return this.addResolvedVersion(reviewId, media, input.note, loadTranscript(input.transcriptPath, media), input.notes, input.changes);
   }
 
-  private addResolvedVersion(reviewId: string, media: ResolvedMedia, note?: string, transcript?: LoadedTranscript, notes?: string): Review {
+  private addResolvedVersion(
+    reviewId: string,
+    media: ResolvedMedia,
+    note?: string,
+    transcript?: LoadedTranscript,
+    notes?: string,
+    changes?: ChangeNote[],
+  ): Review {
     return this.update(reviewId, (review) => {
       const prev = review.versions.at(-1);
       const version: ReviewVersion = {
@@ -253,6 +273,7 @@ export class JsonStore implements Store {
         ...media,
         note,
         notes: notes?.trim() || undefined,
+        ...changeNotes(changes),
         createdAt: now(),
       };
       this.snapshotVideo(reviewId, version);
